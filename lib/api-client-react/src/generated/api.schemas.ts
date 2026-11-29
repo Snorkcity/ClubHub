@@ -1224,6 +1224,7 @@ export type TeamCodeJoinInputRole = typeof TeamCodeJoinInputRole[keyof typeof Te
 export const TeamCodeJoinInputRole = {
   player: 'player',
   guardian: 'guardian',
+  manager: 'manager',
 } as const;
 
 export interface TeamCodeJoinInput {

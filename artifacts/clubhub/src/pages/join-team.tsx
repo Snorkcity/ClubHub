@@ -14,7 +14,7 @@ import { switchClub } from "@/lib/active-club";
 type JoinDraft = {
   firstName: string;
   lastName: string;
-  role: "player" | "guardian";
+  role: TeamCodeJoinInput["role"];
   childName: string;
   status?: "pending" | "rejected";
 };
@@ -31,7 +31,7 @@ function readJoinDraft(userId: string, code: string): JoinDraft | null {
     if (
       typeof draft.firstName === "string" &&
       typeof draft.lastName === "string" &&
-      (draft.role === "player" || draft.role === "guardian") &&
+      (draft.role === "player" || draft.role === "guardian" || draft.role === "manager") &&
       typeof draft.childName === "string"
     ) return draft as JoinDraft;
   } catch {
@@ -63,7 +63,7 @@ export default function JoinTeamByCode() {
   const [code, setCode] = useState(initialCode);
   const [firstName, setFirstName] = useState(user?.firstName ?? "");
   const [lastName, setLastName] = useState(user?.lastName ?? "");
-  const [role, setRole] = useState<"player" | "guardian">("player");
+  const [role, setRole] = useState<TeamCodeJoinInput["role"]>("player");
   const [childName, setChildName] = useState("");
   const [resultStatus, setResultStatus] = useState<"joined" | "pending" | "rejected" | null>(null);
   const [requestData, setRequestData] = useState<TeamCodeJoinInput | null>(null);
@@ -171,7 +171,7 @@ export default function JoinTeamByCode() {
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary"><KeyRound className="h-5 w-5" /></div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Team access</p>
             <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">Join a team</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">Enter the reusable code your coach or club admin shared. Joining codes are for players; guardian requests are reviewed by staff.</p>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">Enter the reusable code your coach or club admin shared. Players and managers can join directly; guardian requests are reviewed by staff.</p>
           </div>
           <div className="space-y-6 p-6 sm:p-9">
             <form onSubmit={checkCode} className="space-y-3">
@@ -225,17 +225,18 @@ export default function JoinTeamByCode() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="join-role">I am joining as</Label>
-                    <select id="join-role" data-testid="select-join-role" value={role} onChange={(e) => setRole(e.target.value as "player" | "guardian")} className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm">
-                      <option value="player">A player</option><option value="guardian">A parent / guardian</option>
+                    <select id="join-role" data-testid="select-join-role" value={role} onChange={(e) => setRole(e.target.value as TeamCodeJoinInput["role"])} className="h-12 w-full rounded-xl border border-input bg-background px-3 text-sm">
+                      <option value="player">A player</option><option value="guardian">A parent / guardian</option><option value="manager">A manager</option>
                     </select>
                   </div>
+                  {role === "manager" && <p className="text-xs leading-relaxed text-muted-foreground">Choose this only if you are the team&apos;s manager. Manager access is granted immediately and can be removed by a coach or club admin.</p>}
                   {role === "guardian" && <div className="space-y-2"><Label htmlFor="child-name">Child&apos;s name</Label><Input id="child-name" data-testid="input-child-name" value={childName} onChange={(e) => setChildName(e.target.value)} required maxLength={200} /><p className="text-xs leading-relaxed text-muted-foreground">A coach must confirm the child before they are added. This request does not create a public roster entry.</p></div>}
                   {join.error && <p role="alert" className="text-sm text-destructive">{errorMessage(join.error, "We couldn’t join this team. Please check the code and try again.")}</p>}
                   <Button data-testid="button-join-team" type="submit" className="h-12 w-full rounded-xl" disabled={join.isPending || !teamPreview}>{join.isPending ? "Sending request…" : role === "guardian" ? "Request guardian access" : "Join team"}</Button>
                 </form>
               )}
             </Show>
-            <p className="border-t pt-4 text-center text-xs leading-relaxed text-muted-foreground">Staff access is never granted by a reusable code. Coaches and managers are invited individually.</p>
+            <p className="border-t pt-4 text-center text-xs leading-relaxed text-muted-foreground">Team codes grant player or manager access. Coaches require an individual invitation; guardian links require staff approval.</p>
           </div>
         </section>
         <div className="mt-5 text-center"><Link href="/" className="text-sm font-semibold text-primary hover:underline">Return to Nahreo</Link></div>

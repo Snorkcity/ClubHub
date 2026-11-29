@@ -166,16 +166,23 @@ router.post("/team-codes/join", codeLimit, async (req, res) => {
       }
     }
     await tx.insert(clubMembersTable).values({ clubId: team.clubId, userId: person.id, role: "member" }).onConflictDoNothing();
-    if (body.role === "player") {
-      // Never downgrade or add a spurious player role to existing staff.
+    if (body.role === "player" || body.role === "manager") {
+      // Code holders may choose manager, but never coach or club admin.
+      // Preserve existing staff roles when joining again.
       const membership = await tx.select().from(teamMembersTable)
         .where(and(eq(teamMembersTable.teamId, team.id), eq(teamMembersTable.userId, person.id)));
       const pendingInvites = await tx.select().from(teamInvitationsTable)
         .where(and(eq(teamInvitationsTable.teamId, team.id), eq(teamInvitationsTable.personId, person.id),
           sql`${teamInvitationsTable.acceptedAt} IS NULL`, sql`${teamInvitationsTable.guardianPlayerId} IS NULL`));
-      if (pendingInvites.length && membership.some((m) => m.role !== "player"))
+      if (pendingInvites.length && membership.some((m) =>
+        m.role !== "player" && !(body.role === "manager" && m.role === "manager")))
         return { error: "You have an individual staff invitation. Accept that invitation to activate your staff access.", statusCode: 409 };
-      if (!membership.length) await tx.insert(teamMembersTable).values({ teamId: team.id, userId: person.id, role: "player" });
+      if (!membership.length) {
+        await tx.insert(teamMembersTable).values({ teamId: team.id, userId: person.id, role: body.role });
+      } else if (body.role === "manager" && membership.every((m) => m.role === "player")) {
+        await tx.update(teamMembersTable).set({ role: "manager" })
+          .where(and(eq(teamMembersTable.teamId, team.id), eq(teamMembersTable.userId, person.id)));
+      }
       await tx.update(teamInvitationsTable).set({ acceptedAt: new Date() })
         .where(and(eq(teamInvitationsTable.teamId, team.id), eq(teamInvitationsTable.personId, person.id),
           sql`${teamInvitationsTable.acceptedAt} IS NULL`, sql`${teamInvitationsTable.guardianPlayerId} IS NULL`));

@@ -920,7 +920,7 @@ export const joinWithTeamCodeBodyChildNameMax = 200;
 
 export const JoinWithTeamCodeBody = zod.object({
   "code": zod.string().min(1).max(joinWithTeamCodeBodyCodeMax),
-  "role": zod.enum(['player', 'guardian']),
+  "role": zod.enum(['player', 'guardian', 'manager']),
   "firstName": zod.string().min(1).max(joinWithTeamCodeBodyFirstNameMax),
   "lastName": zod.string().min(1).max(joinWithTeamCodeBodyLastNameMax),
   "childName": zod.string().max(joinWithTeamCodeBodyChildNameMax).optional()

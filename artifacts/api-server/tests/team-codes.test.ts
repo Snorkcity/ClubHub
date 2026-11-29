@@ -113,9 +113,55 @@ describe("Reusable team codes", () => {
     expect(await db.select().from(chatMembersTable).where(eq(chatMembersTable.userId, people[0].id))).toHaveLength(1);
     expect(await db.select().from(teamInvitationsTable).where(eq(teamInvitationsTable.personId, people[0].id))).toHaveLength(0);
   });
-  it("rejects forged staff roles, unverified email and invalid codes without provisioning", async () => {
+  it("joins a manager immediately and idempotently without granting coach or club admin", async () => {
+    const first = await join("manager_new", "manager");
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ status: "joined", teamId, clubId });
+    expect((await join("manager_new", "manager")).body.status).toBe("joined");
+    const people = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, "code_manager_new"));
+    expect(people).toHaveLength(1);
+    const memberships = await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, people[0].id));
+    expect(memberships.map((m) => ({ teamId: m.teamId, role: m.role }))).toEqual([{ teamId, role: "manager" }]);
+    expect((await db.select().from(clubMembersTable).where(eq(clubMembersTable.userId, people[0].id))).map((m) => m.role)).toEqual(["member"]);
+    expect(await db.select().from(chatMembersTable).where(eq(chatMembersTable.userId, people[0].id))).toHaveLength(1);
+    expect(await db.select().from(teamJoinRequestsTable).where(eq(teamJoinRequestsTable.userId, people[0].id))).toHaveLength(0);
+    expect((await request(app).get("/api/me").set(as("manager_new"))).status).toBe(200);
+    expect((await request(app).get(`/api/teams/${otherTeamId}/join-code`).set(as("manager_new"))).status).toBe(403);
+    expect((await join("manager_new", "player")).body.status).toBe("joined");
+    expect((await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, people[0].id))).map((m) => m.role)).toEqual(["manager"]);
+  });
+  it("lets an existing player choose manager without duplicating their account or membership", async () => {
+    await join("role_change");
+    const [before] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, "code_role_change"));
+    const [membership] = await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, before.id));
+    expect((await join("role_change", "manager")).body.status).toBe("joined");
+    const memberships = await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, before.id));
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]).toMatchObject({ id: membership.id, userId: before.id, role: "manager" });
+    expect((await join("coach", "manager")).body.status).toBe("joined");
+    const [coach] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, "code_coach"));
+    expect((await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, coach.id))).map((m) => m.role)).toEqual(["coach"]);
+  });
+  it("lets coaches and admins remove a code-joined manager and revoke team staff access", async () => {
+    for (const remover of ["coach", "admin"]) {
+      const login = `removable_${remover}`;
+      await join(login, "manager");
+      const [person] = await db.select().from(usersTable).where(eq(usersTable.clerkUserId, `code_${login}`));
+      const [membership] = await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, person.id));
+      expect((await request(app).delete(`/api/team-members/${membership.id}`).set(as("member"))).status).toBe(403);
+      expect((await request(app).delete(`/api/team-members/${membership.id}`).set(as(remover))).status).toBe(204);
+      expect(await db.select().from(teamMembersTable).where(eq(teamMembersTable.userId, person.id))).toHaveLength(0);
+      expect(await db.select().from(chatMembersTable).where(eq(chatMembersTable.userId, person.id))).toHaveLength(0);
+      expect((await request(app).get(`/api/teams/${teamId}/join-code`).set(as(login))).status).toBe(403);
+      expect(await db.select().from(usersTable).where(eq(usersTable.id, person.id))).toHaveLength(1);
+    }
+  });
+  it("rejects coach/admin roles, unverified email and invalid codes without provisioning", async () => {
     expect((await join("forged", "coach")).status).toBe(400);
+    expect((await join("forged_admin", "admin")).status).toBe(400);
     expect((await join("unverified")).status).toBe(403);
+    expect((await join("unverified_manager", "manager")).status).toBe(403);
+    expect((await join("bad_manager", "manager", { code: "FFFFFFFFFFFFFFFF" })).status).toBe(404);
     expect((await join("bad", "player", { code: "FFFFFFFFFFFFFFFF" })).status).toBe(404);
     expect(await db.select().from(usersTable).where(eq(usersTable.clerkUserId, "code_bad"))).toHaveLength(0);
   });
@@ -187,6 +233,11 @@ describe("Reusable team codes", () => {
       expect(response.status).toBe(role === "player" ? 200 : 409);
       const [saved] = await db.select().from(teamInvitationsTable).where(eq(teamInvitationsTable.id, invitation.id));
       expect(!!saved.acceptedAt).toBe(role === "player");
+      if (role === "coach") {
+        expect((await join(`invited_${role}`, "manager")).status).toBe(409);
+        const [stillPending] = await db.select().from(teamInvitationsTable).where(eq(teamInvitationsTable.id, invitation.id));
+        expect(stillPending.acceptedAt).toBeNull();
+      }
     }
   });
   it("cannot approve a player in a different team or elevate a restricted guardian link", async () => {
