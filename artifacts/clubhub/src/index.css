@@ -357,13 +357,14 @@
   color: var(--lineup-ink); font: 600 14px var(--app-font-sans); letter-spacing: 0; outline: none;
 }
 .lineup-title-field input:focus, .lineup-select-wrap:focus-within { border-color: #6ea88d; box-shadow: 0 0 0 3px rgba(77,138,106,.12); }
+.lineup-title-field input:focus::placeholder { color: transparent; }
 .lineup-select-wrap select { width: 100%; appearance: none; border: 0; outline: 0; background: transparent; color: inherit; font: 600 14px var(--app-font-sans); }
 .lineup-board { overflow: hidden; border: 1px solid #d8e1d9; border-radius: 18px; background: var(--lineup-surface); box-shadow: 0 8px 25px rgba(36,59,47,.045); }
 .lineup-board-toolbar { height: 43px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; color: #71817c; font: 700 9px var(--app-font-mono); letter-spacing: .12em; }
 .lineup-live-dot { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #4d9a76; }
 .lineup-toolbar-divider { margin: 0 8px; color: #bac3bc; }
 .lineup-field-count { padding: 5px 9px; border-radius: 20px; background: #eef4ed; color: #54806a; letter-spacing: .02em; }
-.lineup-field { position: relative; width: 100%; max-width: 620px; margin: 0 auto; padding: 0 22px 18px; touch-action: pan-y; user-select: none; }
+.lineup-field { position: relative; width: 100%; max-width: 660px; margin: 0 auto; padding: 0 12px 18px; touch-action: pan-y; user-select: none; }
 .lineup-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
 .lineup-marker { cursor: grab; transform-box: fill-box; transform-origin: center; touch-action: none; }
 .lineup-marker:hover { filter: brightness(1.08); }
@@ -371,7 +372,7 @@
 .lineup-marker-readonly { cursor: default; touch-action: pan-y; }
 .lineup-shirt-number { fill: #fffdf4; font: 800 12px var(--app-font-sans); pointer-events: none; }
 .lineup-shirt-number-dark { fill: #18333b; }
-.lineup-player-name { fill: #fffefa; font: 600 16px var(--app-font-sans); pointer-events: none; }
+.lineup-player-name { fill: #fffefa; font: 700 24px var(--app-font-sans); pointer-events: none; }
 .lineup-empty-hint { fill: rgba(255,255,255,.88); font: 500 8px var(--app-font-sans); pointer-events: none; }
 .lineup-hint { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 14px 14px; color: #75827d; font-size: 11px; }
 .lineup-hint-dot { width: 5px; height: 5px; border-radius: 50%; background: #8eaaa0; }
@@ -463,7 +464,7 @@
 .shared-lineup-card:hover { background: rgba(13,40,34,.24); }
 .shared-lineup-card .lineup-field { padding: 0 9px 9px; }
 .shared-lineup-card .lineup-svg { border-radius: 10px; }
-.shared-lineup-card .lineup-player-name { font-size: 16px; }
+.shared-lineup-card .lineup-player-name { font-size: 24px; }
 .shared-lineup-card .lineup-shirt-number { font-size: 10px; }
 .shared-lineup-compact { width: min(300px, 75vw); }
 .shared-lineup-skeleton { width: 210px; height: 130px; border-radius: 14px; background: #e6ece5; animation: lineup-skeleton 1.2s ease-in-out infinite alternate; }
@@ -493,8 +494,8 @@
   .lineup-board { border-radius: 14px; }
   .lineup-board-toolbar { height: 32px; padding: 0 10px; font-size: 8px; }
   .lineup-field { padding: 0 4px 4px; }
-  .lineup-board > .lineup-field { width: min(100%, calc(48svh * 5 / 7)); min-width: min(100%, 270px); }
-  .lineup-player-name { font-size: 21px; }
+  .lineup-board > .lineup-field { width: min(100%, calc(54svh * 5 / 7)); min-width: min(100%, 290px); }
+  .lineup-player-name { font-size: 24px; }
   .lineup-empty-hint { display: none; }
   .lineup-hint { padding: 0 8px 7px; font-size: 9px; }
   .lineup-bench { padding: 8px 5px 9px; }

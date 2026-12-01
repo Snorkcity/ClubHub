@@ -168,16 +168,16 @@ export function LineupPitch({ state, players, readOnly = false, includeBench = f
               data-testid={`lineup-position-${index}`}
             >
             <circle r="48" fill="transparent" />
-              <circle r="30" fill="rgba(12,34,30,.18)" />
-              <g transform="scale(1.35)">
+              <circle r="38" fill="rgba(12,34,30,.18)" />
+              <g transform="scale(1.8)">
               <Kit color={kitColor} pattern={state.pattern} id={`${instanceId}-${index}-${state.pattern}`} />
               <text y="3" textAnchor="middle" className={`lineup-shirt-number ${kitColor === "white" || kitColor === "yellow" || kitColor === "sky" ? "lineup-shirt-number-dark" : ""}`}>
                 {number ?? "＋"}
               </text>
               </g>
-              <rect x="-54" y="24" width="108" height="20" rx="10" fill="rgba(17,36,32,.72)" />
-              <text y="38" textAnchor="middle" textLength={displayName && displayName.length > 13 ? 102 : undefined} lengthAdjust="spacingAndGlyphs" className="lineup-player-name">{displayName ?? (slot.playerId != null ? "Left roster" : slot.label)}</text>
-              {!player && !readOnly && <text y="58" textAnchor="middle" className="lineup-empty-hint">tap to add</text>}
+              <rect x="-58" y="32" width="116" height="30" rx="12" fill="rgba(17,36,32,.82)" />
+              <text y="54" textAnchor="middle" textLength={displayName && displayName.length > 8 ? 108 : undefined} lengthAdjust="spacingAndGlyphs" className="lineup-player-name">{displayName ?? (slot.playerId != null ? "Left roster" : slot.label)}</text>
+              {!player && !readOnly && <text y="75" textAnchor="middle" className="lineup-empty-hint">tap to add</text>}
               <title>{`${slot.label} · ${player?.name ?? "Unassigned"}`}</title>
             </g>
           );

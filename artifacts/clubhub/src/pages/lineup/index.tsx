@@ -432,7 +432,7 @@ function LineupEditor({ personId, teamId }: { personId: number; teamId: number }
         <section className="lineup-controls-top">
           <label className="lineup-title-field">
             <span>LINEUP TITLE</span>
-            <input aria-label="Lineup title" data-testid="input-lineup-title" maxLength={100} value={state.title} onChange={(event) => replaceState((current) => ({ ...current, title: event.target.value || "Match day lineup" }))} />
+            <input aria-label="Lineup title" data-testid="input-lineup-title" placeholder="Matchday title" maxLength={100} value={state.title === DEFAULT_STYLE.title ? "" : state.title} onChange={(event) => replaceState((current) => ({ ...current, title: event.target.value || DEFAULT_STYLE.title }))} />
           </label>
           <label className="lineup-formation-select">
             <span>FORMATION</span>
