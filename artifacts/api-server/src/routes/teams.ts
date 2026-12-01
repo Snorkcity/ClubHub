@@ -304,6 +304,10 @@ router.patch("/team-members/:memberId", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "You cannot manage this roster" });
 
   const body = UpdateTeamMemberBody.parse(req.body);
+  // Role corrections use the confirmed, conflict-aware endpoint. This legacy
+  // route remains available for jersey/position edits, not privilege changes.
+  if (body.role && body.role !== existing.role)
+    return res.status(409).json({ error: "Use Manage role on this person's profile to change their team role." });
   const [member] = await db
     .update(teamMembersTable)
     .set(body)

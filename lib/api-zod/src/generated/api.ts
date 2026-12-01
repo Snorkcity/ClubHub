@@ -981,6 +981,24 @@ export const AddTeamMemberResponse = zod.object({
 })
 
 
+
+
+export const correctMemberRoleBodyRelationshipDefault = `parent`;
+
+export const CorrectMemberRoleBody = zod.object({
+  "role": zod.enum(['player', 'coach', 'manager', 'guardian']),
+  "membershipId": zod.number().min(1).optional(),
+  "playerId": zod.number().min(1).optional(),
+  "relationship": zod.enum(['parent', 'guardian']).default(correctMemberRoleBodyRelationshipDefault)
+})
+
+export const CorrectMemberRoleResponse = zod.object({
+  "teamId": zod.number(),
+  "personId": zod.number(),
+  "role": zod.enum(['player', 'coach', 'manager', 'guardian'])
+})
+
+
 /**
  * @summary Update a team membership (role, number, position)
  */

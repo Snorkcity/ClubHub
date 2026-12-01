@@ -1,6 +1,6 @@
 import { useParams, useSearch, Link } from "wouter";
 import { Mail, Phone, ShieldCheck, Users, ArrowLeft, CalendarDays, Brain } from "lucide-react";
-import { useGetPerson, getGetPersonQueryKey, useGetMe, useListPlayerDevelopmentReports, getListPlayerDevelopmentReportsQueryKey, useGetPersonLearningPreferences, getGetPersonLearningPreferencesQueryKey, useGetCoachLearningPreferences, getGetCoachLearningPreferencesQueryKey } from "@workspace/api-client-react";
+import { useGetPerson, getGetPersonQueryKey, useGetMe, useListPeople, getListPeopleQueryKey, useListPlayerDevelopmentReports, getListPlayerDevelopmentReportsQueryKey, useGetPersonLearningPreferences, getGetPersonLearningPreferencesQueryKey, useGetCoachLearningPreferences, getGetCoachLearningPreferencesQueryKey } from "@workspace/api-client-react";
 import { format } from "date-fns";
 
 import { LoadingScreen, ErrorState } from "@/components/ui/states";
@@ -12,6 +12,7 @@ import { TrendingUp } from "lucide-react";
 import { LearningPreferenceResult } from "@/components/people/learning-preferences";
 import { useTeamFeatures } from "@/lib/team-features";
 import { personBackLink } from "@/lib/person-navigation";
+import { ManageMemberRole } from "@/components/people/manage-member-role";
 
 export default function PersonDetail() {
   const params = useParams();
@@ -25,6 +26,16 @@ export default function PersonDetail() {
   const { featuresFor, activeTeamId } = useTeamFeatures();
 
   const isAdmin = !!me?.isClubAdmin;
+  const coachingTeams = me?.memberships.filter(m => m.role === "coach") ?? [];
+  const familyTeamId = coachingTeams.find(m => m.teamId === activeTeamId)?.teamId ??
+    (activeTeamId === null && coachingTeams.length === 1 ? coachingTeams[0].teamId : undefined);
+  const familyParams = { teamId: familyTeamId };
+  const { data: familyTeamPeople } = useListPeople(familyParams, { query: {
+    enabled: !isAdmin && familyTeamId !== undefined,
+    queryKey: getListPeopleQueryKey(familyParams),
+  } });
+  const canCorrectFamilyFor = (id: number) => isAdmin || !!familyTeamPeople?.some(p => p.id === id && p.teamRoles.includes("player"));
+  const canLinkPlayer = isAdmin || !!familyTeamPeople?.some(p => p.id === personId);
   const targetMemberships = data?.memberships ?? [];
   const playerTeamIds = targetMemberships.filter((membership) =>
     membership.role === "player" &&
@@ -125,9 +136,11 @@ export default function PersonDetail() {
           <div className="space-y-8">
             {/* Teams */}
             <div className="space-y-4">
-              <h2 className="text-xl font-display font-bold flex items-center gap-2">
+              <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-display font-bold flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-primary" /> Teams
               </h2>
+              {me && <ManageMemberRole personId={personId} name={person.fullName} memberships={memberships} activeTeamId={activeTeamId} me={me} />}
+              </div>
               {memberships.length === 0 ? (
                 <Card className="p-6 text-center border-dashed bg-muted/20 rounded-2xl">
                   <p className="text-muted-foreground text-sm">Not assigned to any teams.</p>
@@ -224,10 +237,10 @@ export default function PersonDetail() {
                 <h2 className="text-xl font-display font-bold flex items-center gap-2">
                   <Users className="h-5 w-5 text-primary" /> Family
                 </h2>
-                {isAdmin && (
+                {(canLinkPlayer || canCorrectFamilyFor(personId)) && (
                   <div className="flex items-center gap-1">
-                    <LinkGuardianDialog personId={personId} direction="addGuardian" excludeIds={guardianIds} />
-                    <LinkGuardianDialog personId={personId} direction="addPlayer" excludeIds={wardIds} />
+                    {canCorrectFamilyFor(personId) && <LinkGuardianDialog personId={personId} direction="addGuardian" excludeIds={guardianIds} teamId={isAdmin ? undefined : familyTeamId} />}
+                    {canLinkPlayer && <LinkGuardianDialog personId={personId} direction="addPlayer" excludeIds={wardIds} teamId={isAdmin ? undefined : familyTeamId} />}
                   </div>
                 )}
               </div>
@@ -235,7 +248,7 @@ export default function PersonDetail() {
               {guardians.length === 0 && wards.length === 0 ? (
                 <Card className="p-6 text-center border-dashed bg-muted/20 rounded-2xl">
                   <p className="text-muted-foreground text-sm">
-                    No family members linked.{isAdmin ? " Use the buttons above to link a guardian or player." : ""}
+                    No family members linked.{canLinkPlayer ? " Use the buttons above to link a guardian or player." : ""}
                   </p>
                 </Card>
               ) : (
@@ -256,7 +269,7 @@ export default function PersonDetail() {
                                 <span className="text-xs text-muted-foreground capitalize">{g.relationship}</span>
                               </div>
                             </Link>
-                            {isAdmin && (
+                            {canCorrectFamilyFor(personId) && (
                               <RemoveGuardianButton guardianshipId={g.id} personId={personId} otherId={g.guardian.id} />
                             )}
                           </div>
@@ -281,7 +294,7 @@ export default function PersonDetail() {
                                 <span className="text-xs text-muted-foreground capitalize">{w.relationship}</span>
                               </div>
                             </Link>
-                            {isAdmin && (
+                            {canCorrectFamilyFor(w.player.id) && (
                               <RemoveGuardianButton guardianshipId={w.id} personId={personId} otherId={w.player.id} />
                             )}
                           </div>

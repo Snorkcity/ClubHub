@@ -82,7 +82,7 @@ export default function PeopleList() {
   };
   const sections = [
     {
-      title: "Admins & coaches",
+      title: "Team staff",
       people: people?.filter((person) =>
         person.teamRoles.some((role) => role === "coach" || role === "manager"),
       ) ?? [],
@@ -109,7 +109,7 @@ export default function PeopleList() {
         <header className="mb-8 shrink-0 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-3xl font-display font-bold tracking-tight">Team Members</h1>
-            <p className="text-muted-foreground mt-1">Coaches, players, and parents connected to this team.</p>
+            <p className="text-muted-foreground mt-1">Team staff, players, and parents connected to this team.</p>
           </div>
           {canInvite && <InvitePersonDialog teamId={teamId} teams={inviteTeams} />}
         </header>
@@ -126,12 +126,12 @@ export default function PeopleList() {
             {[
               ["Teams", summary.teams],
               ["Players", summary.players],
-              ["Coaches", summary.coaches],
+              ["Team staff", summary.coaches],
               ["Parents", summary.parents],
             ].map(([label, count]) => (
               <div
                 key={label}
-                data-testid={`summary-${String(label).toLowerCase()}`}
+                data-testid={`summary-${String(label).toLowerCase().replace(/\s+/g, "-")}`}
                 className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border/70 bg-background px-3 text-xs"
               >
                 <span className="font-semibold text-muted-foreground">{label}</span>

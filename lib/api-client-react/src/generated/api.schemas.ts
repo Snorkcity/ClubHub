@@ -1152,6 +1152,49 @@ export interface TeamBannerInput {
   imageData: string;
 }
 
+export type MemberRoleCorrectionRole = typeof MemberRoleCorrectionRole[keyof typeof MemberRoleCorrectionRole];
+
+
+export const MemberRoleCorrectionRole = {
+  player: 'player',
+  coach: 'coach',
+  manager: 'manager',
+  guardian: 'guardian',
+} as const;
+
+export type MemberRoleCorrectionRelationship = typeof MemberRoleCorrectionRelationship[keyof typeof MemberRoleCorrectionRelationship];
+
+
+export const MemberRoleCorrectionRelationship = {
+  parent: 'parent',
+  guardian: 'guardian',
+} as const;
+
+export interface MemberRoleCorrection {
+  role: MemberRoleCorrectionRole;
+  /** @minimum 1 */
+  membershipId?: number;
+  /** @minimum 1 */
+  playerId?: number;
+  relationship?: MemberRoleCorrectionRelationship;
+}
+
+export type MemberRoleResultRole = typeof MemberRoleResultRole[keyof typeof MemberRoleResultRole];
+
+
+export const MemberRoleResultRole = {
+  player: 'player',
+  coach: 'coach',
+  manager: 'manager',
+  guardian: 'guardian',
+} as const;
+
+export interface MemberRoleResult {
+  teamId: number;
+  personId: number;
+  role: MemberRoleResultRole;
+}
+
 export type TeamMemberInputRole = typeof TeamMemberInputRole[keyof typeof TeamMemberInputRole];
 
 

@@ -20,6 +20,7 @@ import { toPerson } from "../lib/serialize";
 import { formatPhoneForCountry } from "../lib/phone";
 import { isTeamStaff } from "../lib/authz";
 import { personBelongsToClub } from "../lib/club-membership";
+import { canCorrectPlayerFamily, syncMemberTeamChat } from "../lib/member-roles";
 
 const router: IRouter = Router();
 
@@ -289,12 +290,13 @@ router.patch("/people/:personId", requireAuth, async (req, res) => {
 });
 
 router.post("/guardianships", requireAuth, async (req, res) => {
-  const { clubId, isClubAdmin } = req as AuthedRequest;
-  if (!isClubAdmin)
-    return res
-      .status(403)
-      .json({ error: "Only club admins can link guardians" });
-  const body = CreateGuardianshipBody.parse(req.body);
+  const { clubId, localUser, isClubAdmin } = req as AuthedRequest;
+  const parsed = CreateGuardianshipBody.safeParse(req.body);
+  if (!parsed.success || parsed.data.guardianId === parsed.data.playerId)
+    return res.status(400).json({ error: "Choose two different people for a family link." });
+  const body = parsed.data;
+  if (!await canCorrectPlayerFamily(localUser.id, body.playerId, clubId, isClubAdmin))
+    return res.status(403).json({ error: "Only this player's coaches or club admins can correct family links." });
 
   // Both people must belong to the caller's club.
   const rows = await db
@@ -309,15 +311,21 @@ router.post("/guardianships", requireAuth, async (req, res) => {
   if (rows.length !== 2)
     return res.status(404).json({ error: "Person not found in this club" });
 
-  const [link] = await db
-    .insert(guardianshipsTable)
-    .values({
+  const link = await db.transaction(async tx => {
+    const [created] = await tx.insert(guardianshipsTable).values({
       guardianId: body.guardianId,
       playerId: body.playerId,
       relationship: body.relationship,
       canManage: body.canManage ?? true,
-    })
-    .returning();
+    }).onConflictDoNothing().returning();
+    if (!created) return null;
+    const playerTeams = await tx.select({ id: teamsTable.id }).from(teamsTable)
+      .innerJoin(teamMembersTable, eq(teamMembersTable.teamId, teamsTable.id))
+      .where(and(eq(teamsTable.clubId, clubId), eq(teamMembersTable.userId, body.playerId)));
+    for (const team of playerTeams) await syncMemberTeamChat(tx, body.guardianId, team.id);
+    return created;
+  });
+  if (!link) return res.status(409).json({ error: "These people already have a family link. Remove an incorrect link explicitly before replacing it." });
   const byId = Object.fromEntries(rows.map((u) => [u.id, u]));
   return res.status(201).json({
     id: link.id,
@@ -329,17 +337,15 @@ router.post("/guardianships", requireAuth, async (req, res) => {
 });
 
 router.delete("/guardianships/:guardianshipId", requireAuth, async (req, res) => {
-  const { clubId, isClubAdmin } = req as AuthedRequest;
-  if (!isClubAdmin)
-    return res
-      .status(403)
-      .json({ error: "Only club admins can remove guardian links" });
+  const { clubId, localUser, isClubAdmin } = req as AuthedRequest;
   const id = Number(req.params.guardianshipId);
   const [link] = await db
     .select()
     .from(guardianshipsTable)
     .where(eq(guardianshipsTable.id, id));
   if (!link) return res.status(404).json({ error: "Guardianship not found" });
+  if (!await canCorrectPlayerFamily(localUser.id, link.playerId, clubId, isClubAdmin))
+    return res.status(403).json({ error: "Only this player's coaches or club admins can correct family links." });
 
   // Tenant guard: the linked people must belong to the admin's club.
   const members = await db
@@ -354,7 +360,13 @@ router.delete("/guardianships/:guardianshipId", requireAuth, async (req, res) =>
   if (members.length !== 2)
     return res.status(404).json({ error: "Guardianship not found" });
 
-  await db.delete(guardianshipsTable).where(eq(guardianshipsTable.id, id));
+  await db.transaction(async tx => {
+    await tx.delete(guardianshipsTable).where(eq(guardianshipsTable.id, id));
+    const playerTeams = await tx.select({ id: teamsTable.id }).from(teamsTable)
+      .innerJoin(teamMembersTable, eq(teamMembersTable.teamId, teamsTable.id))
+      .where(and(eq(teamsTable.clubId, clubId), eq(teamMembersTable.userId, link.playerId)));
+    for (const team of playerTeams) await syncMemberTeamChat(tx, link.guardianId, team.id);
+  });
   return res.status(204).send();
 });
 

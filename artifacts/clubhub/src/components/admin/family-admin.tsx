@@ -6,6 +6,7 @@ import {
   useCreateGuardianship,
   useRemoveGuardianship,
   getGetPersonQueryKey,
+  getListPeopleQueryKey,
 } from "@workspace/api-client-react";
 
 import { Button } from "@/components/ui/button";
@@ -45,22 +46,26 @@ export function LinkGuardianDialog({
   personId,
   direction,
   excludeIds,
+  teamId,
 }: {
   personId: number;
   direction: Direction;
   excludeIds: number[];
+  teamId?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [otherId, setOtherId] = useState("");
   const [relationship, setRelationship] = useState<string>("parent");
 
-  const { data: people } = useListPeople();
+  const params = teamId ? { teamId } : undefined;
+  const { data: people } = useListPeople(params, { query: { enabled: open, queryKey: getListPeopleQueryKey(params) } });
   const qc = useQueryClient();
   const { toast } = useToast();
   const create = useCreateGuardianship();
 
   const available = (people ?? []).filter(
-    (p) => p.id !== personId && !excludeIds.includes(p.id),
+    (p) => p.id !== personId && !excludeIds.includes(p.id) &&
+      (direction !== "addPlayer" || p.teamRoles.includes("player")),
   );
 
   const isAddGuardian = direction === "addGuardian";
@@ -82,8 +87,7 @@ export function LinkGuardianDialog({
       },
       {
         onSuccess: () => {
-          qc.invalidateQueries({ queryKey: getGetPersonQueryKey(personId) });
-          qc.invalidateQueries({ queryKey: getGetPersonQueryKey(other) });
+          void qc.invalidateQueries();
           toast({ title: "Family link added" });
           setOtherId("");
           setRelationship("parent");
@@ -116,6 +120,7 @@ export function LinkGuardianDialog({
             {isAddGuardian
               ? "Choose the parent or guardian responsible for this player."
               : "Choose the player this person is a guardian for."}
+            {" "}Adding this family link grants access to the player's team information and permission to manage their session responses. Existing team roles are kept.
           </DialogDescription>
         </DialogHeader>
 
@@ -200,7 +205,7 @@ export function RemoveGuardianButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Remove family link?</AlertDialogTitle>
           <AlertDialogDescription>
-            This unlinks the guardian and player. Both accounts stay intact.
+            This removes the family relationship and the access it grants, including managing the player's responses. Both accounts and their history stay intact. Other team or family access is kept.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -212,12 +217,7 @@ export function RemoveGuardianButton({
                 { guardianshipId },
                 {
                   onSuccess: () => {
-                    qc.invalidateQueries({
-                      queryKey: getGetPersonQueryKey(personId),
-                    });
-                    qc.invalidateQueries({
-                      queryKey: getGetPersonQueryKey(otherId),
-                    });
+                    void qc.invalidateQueries();
                     toast({ title: "Link removed" });
                   },
                   onError: () =>

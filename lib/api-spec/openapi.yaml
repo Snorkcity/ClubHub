@@ -641,6 +641,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/TeamMember"
 
+  /teams/{teamId}/people/{personId}/role:
+    post:
+      operationId: correctMemberRole
+      parameters:
+        - { name: teamId, in: path, required: true, schema: { type: integer } }
+        - { name: personId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemberRoleCorrection" }
+      responses:
+        "200":
+          description: Role corrected without deleting the person's account or history.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberRoleResult" }
+        "400": { description: Invalid correction }
+        "403": { description: Coach or club-admin permission required }
+        "404": { description: Person or team not found }
+        "409": { description: Membership changed or correction conflicts with another role }
+
   /team-members/{memberId}:
     patch:
       operationId: updateTeamMember
@@ -3030,6 +3052,23 @@ components:
           type: string
           minLength: 1
           description: Image as a base64 data URL (e.g. data:image/jpeg;base64,...)
+
+    MemberRoleCorrection:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [player, coach, manager, guardian] }
+        membershipId: { type: integer, minimum: 1 }
+        playerId: { type: integer, minimum: 1 }
+        relationship: { type: string, enum: [parent, guardian], default: parent }
+
+    MemberRoleResult:
+      type: object
+      required: [teamId, personId, role]
+      properties:
+        teamId: { type: integer }
+        personId: { type: integer }
+        role: { type: string, enum: [player, coach, manager, guardian] }
 
     TeamMemberInput:
       type: object

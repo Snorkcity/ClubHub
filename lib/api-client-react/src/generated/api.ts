@@ -85,6 +85,8 @@ import type {
   ListPastEventsParams,
   ListPeopleParams,
   ListUpcomingEventsParams,
+  MemberRoleCorrection,
+  MemberRoleResult,
   Message,
   MessageInput,
   NotFoundResponse,
@@ -3152,6 +3154,74 @@ export const useAddTeamMember = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAddTeamMemberMutationOptions(options));
+    }
+
+export const getCorrectMemberRoleUrl = (teamId: number,
+    personId: number,) => {
+
+
+
+
+  return `/api/teams/${teamId}/people/${personId}/role`
+}
+
+export const correctMemberRole = async (teamId: number,
+    personId: number,
+    memberRoleCorrection: MemberRoleCorrection, options?: RequestInit): Promise<MemberRoleResult> => {
+
+  return customFetch<MemberRoleResult>(getCorrectMemberRoleUrl(teamId,personId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(memberRoleCorrection)
+  }
+);}
+
+
+
+
+
+export const getCorrectMemberRoleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof correctMemberRole>>, TError,{teamId: number;personId: number;data: BodyType<MemberRoleCorrection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof correctMemberRole>>, TError,{teamId: number;personId: number;data: BodyType<MemberRoleCorrection>}, TContext> => {
+
+const mutationKey = ['correctMemberRole'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof correctMemberRole>>, {teamId: number;personId: number;data: BodyType<MemberRoleCorrection>}> = (props) => {
+          const {teamId,personId,data} = props ?? {};
+
+          return  correctMemberRole(teamId,personId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CorrectMemberRoleMutationResult = NonNullable<Awaited<ReturnType<typeof correctMemberRole>>>
+    export type CorrectMemberRoleMutationBody = BodyType<MemberRoleCorrection>
+    export type CorrectMemberRoleMutationError = ErrorType<void>
+
+    export const useCorrectMemberRole = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof correctMemberRole>>, TError,{teamId: number;personId: number;data: BodyType<MemberRoleCorrection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof correctMemberRole>>,
+        TError,
+        {teamId: number;personId: number;data: BodyType<MemberRoleCorrection>},
+        TContext
+      > => {
+      return useMutation(getCorrectMemberRoleMutationOptions(options));
     }
 
 export const getUpdateTeamMemberUrl = (memberId: number,) => {
