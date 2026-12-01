@@ -13,6 +13,7 @@ import {
 import type { LineupPlayer, LineupSlot } from "@/components/lineup/lineup-pitch";
 import { LineupJersey, LineupPitch } from "@/components/lineup/lineup-pitch";
 import { useActiveTeam } from "@/lib/active-team";
+import { selectLineupTeam } from "@/lib/lineup-team";
 import { Button } from "@/components/ui/button";
 import { LoadingScreen, ErrorState } from "@/components/ui/states";
 
@@ -110,7 +111,7 @@ export default function LineupPage() {
     () => (me?.memberships ?? []).filter((membership) => membership.role === "coach"),
     [me?.memberships],
   );
-  const selected = coachTeams.find((membership) => membership.teamId === activeTeamId);
+  const selected = selectLineupTeam(coachTeams, activeTeamId);
 
   if (isLoading) return <LoadingScreen message="Loading your coaching teams..." />;
   if (isError || !me) return <ErrorState onRetry={() => void refetch()} />;
@@ -124,11 +125,13 @@ export default function LineupPage() {
         <main className="lineup-team-picker">
           <span className="lineup-picker-mark"><Shirt className="h-6 w-6" /></span>
           <p className="lineup-eyebrow">YOUR COACHING WORKSPACE</p>
-          <h2>Choose a team<br />to set the shape.</h2>
-          <p className="text-sm leading-6 text-muted-foreground">Your squad is already here. Pick a team you coach to build a lineup from its roster.</p>
+          <h2>{activeTeamId !== null ? <>Coach access<br />needed for this team.</> : <>Choose a team<br />to set the shape.</>}</h2>
+          <p className="text-sm leading-6 text-muted-foreground">{activeTeamId !== null
+            ? "Lineups are private to each team's coaches. Use the main team menu to switch to a team you coach."
+            : "Your squad is already here. Pick a team you coach to build a lineup from its roster."}</p>
           {coachTeams.length === 0 ? (
             <div className="lineup-no-team">Lineup is available to coaches on their teams. Your account has no coach membership at the moment.</div>
-          ) : (
+          ) : activeTeamId === null ? (
             <div className="lineup-team-options">
               {coachTeams.map((membership) => (
                 <button
@@ -144,7 +147,7 @@ export default function LineupPage() {
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
         </main>
       </div>
     );
