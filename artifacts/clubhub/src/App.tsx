@@ -45,6 +45,8 @@ const DevelopmentCycle = lazy(() => import("@/pages/development/cycle"));
 const DevelopmentReport = lazy(() => import("@/pages/development/report"));
 const Reports = lazy(() => import("@/pages/reports"));
 const AttendanceReport = lazy(() => import("@/pages/reports/attendance"));
+const Lineup = lazy(() => import("@/pages/lineup"));
+const SharedLineup = lazy(() => import("@/pages/lineup/shared"));
 import Shell from "@/components/layout/shell";
 const GetStarted = lazy(() => import("@/pages/get-started"));
 import { useGetOnboardingStatus, useGetPlatformAccess, getGetPlatformAccessQueryKey } from "@workspace/api-client-react";
@@ -425,6 +427,8 @@ function ClerkProviderWithRoutes() {
           <ProtectedRoute path="/schedule" component={Schedule} />
           <ProtectedRoute path="/reports" component={Reports} />
           <ProtectedRoute path="/reports/attendance" component={AttendanceReport} />
+          <ProtectedRoute path="/lineup/shared/:snapshotId" component={SharedLineup} />
+          <ProtectedRoute path="/lineup" component={Lineup} />
           <ProtectedRoute path="/messages" component={Messages} />
           <ProtectedRoute path="/messages/:chatId" component={ChatPage} />
           <ProtectedRoute path="/people" component={PeopleList} />

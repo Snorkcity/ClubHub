@@ -75,6 +75,12 @@ import type {
   LearningPreferences,
   LearningPreferencesInput,
   LeaveTeam200,
+  LineupDraft,
+  LineupSaveInput,
+  LineupShareInput,
+  LineupShareResult,
+  LineupSnapshot,
+  LineupWorkspace,
   ListNotificationsParams,
   ListPastEventsParams,
   ListPeopleParams,
@@ -168,6 +174,280 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetLineupUrl = (teamId: number,) => {
+
+
+
+
+  return `/api/teams/${teamId}/lineup`
+}
+
+export const getLineup = async (teamId: number, options?: RequestInit): Promise<LineupWorkspace> => {
+
+  return customFetch<LineupWorkspace>(getGetLineupUrl(teamId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLineupQueryKey = (teamId: number,) => {
+    return [
+    `/api/teams/${teamId}/lineup`
+    ] as const;
+    }
+
+
+export const getGetLineupQueryOptions = <TData = Awaited<ReturnType<typeof getLineup>>, TError = ErrorType<unknown>>(teamId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLineup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLineupQueryKey(teamId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLineup>>> = ({ signal }) => getLineup(teamId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: teamId !== null && teamId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLineup>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLineupQueryResult = NonNullable<Awaited<ReturnType<typeof getLineup>>>
+export type GetLineupQueryError = ErrorType<unknown>
+
+
+
+export function useGetLineup<TData = Awaited<ReturnType<typeof getLineup>>, TError = ErrorType<unknown>>(
+ teamId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLineup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLineupQueryOptions(teamId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveLineupUrl = (teamId: number,) => {
+
+
+
+
+  return `/api/teams/${teamId}/lineup`
+}
+
+export const saveLineup = async (teamId: number,
+    lineupSaveInput: LineupSaveInput, options?: RequestInit): Promise<LineupDraft> => {
+
+  return customFetch<LineupDraft>(getSaveLineupUrl(teamId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(lineupSaveInput)
+  }
+);}
+
+
+
+
+
+export const getSaveLineupMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLineup>>, TError,{teamId: number;data: BodyType<LineupSaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLineup>>, TError,{teamId: number;data: BodyType<LineupSaveInput>}, TContext> => {
+
+const mutationKey = ['saveLineup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLineup>>, {teamId: number;data: BodyType<LineupSaveInput>}> = (props) => {
+          const {teamId,data} = props ?? {};
+
+          return  saveLineup(teamId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLineupMutationResult = NonNullable<Awaited<ReturnType<typeof saveLineup>>>
+    export type SaveLineupMutationBody = BodyType<LineupSaveInput>
+    export type SaveLineupMutationError = ErrorType<void>
+
+    export const useSaveLineup = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLineup>>, TError,{teamId: number;data: BodyType<LineupSaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveLineup>>,
+        TError,
+        {teamId: number;data: BodyType<LineupSaveInput>},
+        TContext
+      > => {
+      return useMutation(getSaveLineupMutationOptions(options));
+    }
+
+export const getShareLineupUrl = (teamId: number,) => {
+
+
+
+
+  return `/api/teams/${teamId}/lineup/share`
+}
+
+export const shareLineup = async (teamId: number,
+    lineupShareInput: LineupShareInput, options?: RequestInit): Promise<LineupShareResult> => {
+
+  return customFetch<LineupShareResult>(getShareLineupUrl(teamId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(lineupShareInput)
+  }
+);}
+
+
+
+
+
+export const getShareLineupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareLineup>>, TError,{teamId: number;data: BodyType<LineupShareInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareLineup>>, TError,{teamId: number;data: BodyType<LineupShareInput>}, TContext> => {
+
+const mutationKey = ['shareLineup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareLineup>>, {teamId: number;data: BodyType<LineupShareInput>}> = (props) => {
+          const {teamId,data} = props ?? {};
+
+          return  shareLineup(teamId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareLineupMutationResult = NonNullable<Awaited<ReturnType<typeof shareLineup>>>
+    export type ShareLineupMutationBody = BodyType<LineupShareInput>
+    export type ShareLineupMutationError = ErrorType<unknown>
+
+    export const useShareLineup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareLineup>>, TError,{teamId: number;data: BodyType<LineupShareInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof shareLineup>>,
+        TError,
+        {teamId: number;data: BodyType<LineupShareInput>},
+        TContext
+      > => {
+      return useMutation(getShareLineupMutationOptions(options));
+    }
+
+export const getGetLineupSnapshotUrl = (snapshotId: string,) => {
+
+
+
+
+  return `/api/lineup-snapshots/${snapshotId}`
+}
+
+export const getLineupSnapshot = async (snapshotId: string, options?: RequestInit): Promise<LineupSnapshot> => {
+
+  return customFetch<LineupSnapshot>(getGetLineupSnapshotUrl(snapshotId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLineupSnapshotQueryKey = (snapshotId: string,) => {
+    return [
+    `/api/lineup-snapshots/${snapshotId}`
+    ] as const;
+    }
+
+
+export const getGetLineupSnapshotQueryOptions = <TData = Awaited<ReturnType<typeof getLineupSnapshot>>, TError = ErrorType<unknown>>(snapshotId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLineupSnapshot>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLineupSnapshotQueryKey(snapshotId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLineupSnapshot>>> = ({ signal }) => getLineupSnapshot(snapshotId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: snapshotId !== null && snapshotId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLineupSnapshot>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLineupSnapshotQueryResult = NonNullable<Awaited<ReturnType<typeof getLineupSnapshot>>>
+export type GetLineupSnapshotQueryError = ErrorType<unknown>
+
+
+
+export function useGetLineupSnapshot<TData = Awaited<ReturnType<typeof getLineupSnapshot>>, TError = ErrorType<unknown>>(
+ snapshotId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLineupSnapshot>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLineupSnapshotQueryOptions(snapshotId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetClubAccessUrl = () => {
 

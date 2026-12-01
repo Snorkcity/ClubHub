@@ -4,7 +4,7 @@ import { useClerk, useUser } from "@clerk/react";
 import { 
   Home, Users, CalendarDays, MessageSquare, Settings, 
   LogOut, ChevronDown, UserSquare2, ClipboardCheck, Activity, Bell,
-  PanelLeftClose, PanelLeftOpen, BarChart3
+  PanelLeftClose, PanelLeftOpen, BarChart3, Shirt
 } from "lucide-react";
 import {
   useGetMe, useGetClub, useListNotifications,
@@ -83,6 +83,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const isStaff =
     !!me?.isClubAdmin ||
     !!me?.memberships?.some((m: any) => m.role === "coach" || m.role === "manager");
+  const canCoach = !!me?.memberships?.some((m: any) => m.role === "coach");
   // Check-in is a player thing — parents (guardians) and staff don't need it.
   const isPlayer = !!me?.memberships?.some((m: any) => m.role === "player");
 
@@ -105,6 +106,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     ...(isPlayer && playerEligible ? [{ label: "Check-in", href: "/checkin", icon: ClipboardCheck }] : []),
     { label: "Messages", href: "/messages", icon: MessageSquare },
     ...(isStaff ? [{ label: "Team Members", href: "/people", icon: UserSquare2 }] : []),
+    ...(canCoach ? [{ label: "Lineup", href: "/lineup", icon: Shirt }] : []),
     ...(isStaff ? [{ label: "Reports", href: "/reports", icon: BarChart3 }] : []),
     ...(isStaff && staffTeamId != null
       ? [
@@ -118,9 +120,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // avatar menu. Players: Home/Schedule/Check-in/Messages.
   // Parents: Home/Schedule/Messages. Staff: Home/Schedule/Messages/Monitoring.
   const tabItems = navItems.filter((i) =>
-    isStaff
-     ? i.label !== "Check-in" && i.label !== "Team Members" && i.label !== "Player Feedback" && i.label !== "Reports"
-       : i.label !== "Monitoring" && i.label !== "Team Members" && i.label !== "Player Feedback" && i.label !== "Reports",
+      isStaff
+       ? i.label !== "Check-in" && i.label !== "Team Members" && i.label !== "Player Feedback" && i.label !== "Reports" && i.label !== "Lineup"
+        : i.label !== "Monitoring" && i.label !== "Team Members" && i.label !== "Player Feedback" && i.label !== "Reports" && i.label !== "Lineup",
   );
 
   return (
@@ -224,6 +226,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             onSignOut={() => signOut({ redirectUrl: "/" })}
             avatarOnly={isNavCollapsed}
             isStaff={isStaff}
+            canCoach={canCoach}
             notificationsUnread={notificationsUnread}
           />
         </div>
@@ -256,6 +259,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               onSignOut={() => signOut({ redirectUrl: "/" })}
               avatarOnly
               isStaff={isStaff}
+              canCoach={canCoach}
               notificationsUnread={notificationsUnread}
             />
           </div>
@@ -312,7 +316,7 @@ function roleLabel(me: any) {
   return "Member";
 }
 
-function UserMenu({ me, clerkUser, onSignOut, avatarOnly = false, isStaff = false, notificationsUnread = 0 }: { me: any, clerkUser: any, onSignOut: () => void, avatarOnly?: boolean, isStaff?: boolean, notificationsUnread?: number }) {
+function UserMenu({ me, clerkUser, onSignOut, avatarOnly = false, isStaff = false, canCoach = false, notificationsUnread = 0 }: { me: any, clerkUser: any, onSignOut: () => void, avatarOnly?: boolean, isStaff?: boolean, canCoach?: boolean, notificationsUnread?: number }) {
   const avatarUrl = me?.person?.avatarUrl || clerkUser?.imageUrl;
   const name = me?.person?.fullName || clerkUser?.fullName || "Loading...";
 
@@ -405,6 +409,15 @@ function UserMenu({ me, clerkUser, onSignOut, avatarOnly = false, isStaff = fals
             <Link href="/people" className="flex items-center w-full" data-testid="link-account-team-members">
               <UserSquare2 className="mr-2 h-4 w-4 text-muted-foreground" />
               <span>Team Members</span>
+            </Link>
+          </DropdownMenuItem>
+        )}
+
+        {canCoach && (
+          <DropdownMenuItem asChild className="min-h-11 rounded-xl py-2.5 cursor-pointer text-base md:hidden">
+            <Link href="/lineup" className="flex items-center w-full" data-testid="link-account-lineup">
+              <Shirt className="mr-2 h-4 w-4 text-muted-foreground" />
+              <span>Lineup</span>
             </Link>
           </DropdownMenuItem>
         )}

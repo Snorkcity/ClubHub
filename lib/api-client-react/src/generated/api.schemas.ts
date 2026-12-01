@@ -1548,6 +1548,156 @@ export interface ChatInput {
   memberIds: number[];
 }
 
+export interface LineupPlayer {
+  id: number;
+  name: string;
+  /** @nullable */
+  jerseyNumber?: number | null;
+}
+
+export interface LineupSlot {
+  /** @maxLength 8 */
+  label: string;
+  /**
+     * @minimum 5
+     * @maximum 95
+     */
+  x: number;
+  /**
+     * @minimum 5
+     * @maximum 95
+     */
+  y: number;
+  /** @nullable */
+  playerId: number | null;
+}
+
+export type LineupStateFormation = typeof LineupStateFormation[keyof typeof LineupStateFormation];
+
+
+export const LineupStateFormation = {
+  '4-3-3': '4-3-3',
+  '4-4-2': '4-4-2',
+  '4-2-3-1': '4-2-3-1',
+  '3-5-2': '3-5-2',
+  '3-4-3_box': '3-4-3 box',
+  '3-4-3_diamond': '3-4-3 diamond',
+} as const;
+
+export type LineupStateOutfieldColor = typeof LineupStateOutfieldColor[keyof typeof LineupStateOutfieldColor];
+
+
+export const LineupStateOutfieldColor = {
+  sky: 'sky',
+  navy: 'navy',
+  red: 'red',
+  white: 'white',
+  yellow: 'yellow',
+  royal: 'royal',
+  black: 'black',
+} as const;
+
+export type LineupStateKeeperColor = typeof LineupStateKeeperColor[keyof typeof LineupStateKeeperColor];
+
+
+export const LineupStateKeeperColor = {
+  green: 'green',
+  pink: 'pink',
+} as const;
+
+export type LineupStatePattern = typeof LineupStatePattern[keyof typeof LineupStatePattern];
+
+
+export const LineupStatePattern = {
+  plain: 'plain',
+  stripes: 'stripes',
+  hoops: 'hoops',
+  halves: 'halves',
+  trim: 'trim',
+} as const;
+
+export type LineupStatePitch = typeof LineupStatePitch[keyof typeof LineupStatePitch];
+
+
+export const LineupStatePitch = {
+  grass: 'grass',
+  dark: 'dark',
+  blue: 'blue',
+} as const;
+
+export interface LineupState {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  title: string;
+  formation: LineupStateFormation;
+  outfieldColor: LineupStateOutfieldColor;
+  keeperColor: LineupStateKeeperColor;
+  pattern: LineupStatePattern;
+  pitch: LineupStatePitch;
+  /**
+     * @minItems 11
+     * @maxItems 11
+     */
+  starters: LineupSlot[];
+  /**
+     * Six jersey slots; null leaves a slot open. Older saved drafts may contain a longer bench.
+     * @maxItems 30
+     */
+  substitutes: (number | null)[];
+  /**
+     * Zero-based bench slots designated as goalkeepers, using the selected keeper kit.
+     * @maxItems 6
+     * @items.minimum 0
+     * @items.maximum 5
+     */
+  substituteKeeperSlots?: number[];
+}
+
+export interface LineupDraft {
+  version: number;
+  state: LineupState | null;
+}
+
+export interface LineupSaveInput {
+  /** @minimum 0 */
+  version: number;
+  state: LineupState;
+}
+
+export interface LineupWorkspace {
+  teamId: number;
+  teamName: string;
+  belcoKits: boolean;
+  draft: LineupDraft;
+  players: LineupPlayer[];
+  coaches: LineupPlayer[];
+}
+
+export interface LineupShareInput {
+  /** @minimum 1 */
+  version: number;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  coachIds: number[];
+}
+
+export interface LineupShareResult {
+  snapshotId: string;
+  chatId: number;
+}
+
+export interface LineupSnapshot {
+  id: string;
+  teamName: string;
+  state: LineupState;
+  players: LineupPlayer[];
+  createdAt: string;
+}
+
 export interface MessageInput {
   /** @minLength 1 */
   body: string;

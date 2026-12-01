@@ -8,6 +8,217 @@
 import * as zod from 'zod';
 
 
+export const getLineupResponseDraftStateOneTitleMax = 100;
+
+export const getLineupResponseDraftStateOneStartersItemLabelMax = 8;
+
+export const getLineupResponseDraftStateOneStartersItemXMin = 5;
+export const getLineupResponseDraftStateOneStartersItemXMax = 95;
+
+export const getLineupResponseDraftStateOneStartersItemYMin = 5;
+export const getLineupResponseDraftStateOneStartersItemYMax = 95;
+
+export const getLineupResponseDraftStateOneStartersMin = 11;
+export const getLineupResponseDraftStateOneStartersMax = 11;
+
+export const getLineupResponseDraftStateOneSubstitutesMax = 30;
+
+export const getLineupResponseDraftStateOneSubstituteKeeperSlotsItemMin = 0;
+export const getLineupResponseDraftStateOneSubstituteKeeperSlotsItemMax = 5;
+
+export const getLineupResponseDraftStateOneSubstituteKeeperSlotsMax = 6;
+
+
+
+export const GetLineupResponse = zod.object({
+  "teamId": zod.number(),
+  "teamName": zod.string(),
+  "belcoKits": zod.boolean(),
+  "draft": zod.object({
+  "version": zod.number(),
+  "state": zod.union([zod.object({
+  "title": zod.string().min(1).max(getLineupResponseDraftStateOneTitleMax),
+  "formation": zod.enum(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3 box', '3-4-3 diamond']),
+  "outfieldColor": zod.enum(['sky', 'navy', 'red', 'white', 'yellow', 'royal', 'black']),
+  "keeperColor": zod.enum(['green', 'pink']),
+  "pattern": zod.enum(['plain', 'stripes', 'hoops', 'halves', 'trim']),
+  "pitch": zod.enum(['grass', 'dark', 'blue']),
+  "starters": zod.array(zod.object({
+  "label": zod.string().max(getLineupResponseDraftStateOneStartersItemLabelMax),
+  "x": zod.number().min(getLineupResponseDraftStateOneStartersItemXMin).max(getLineupResponseDraftStateOneStartersItemXMax),
+  "y": zod.number().min(getLineupResponseDraftStateOneStartersItemYMin).max(getLineupResponseDraftStateOneStartersItemYMax),
+  "playerId": zod.number().nullable()
+})).min(getLineupResponseDraftStateOneStartersMin).max(getLineupResponseDraftStateOneStartersMax),
+  "substitutes": zod.array(zod.number().nullable()).max(getLineupResponseDraftStateOneSubstitutesMax).describe('Six jersey slots; null leaves a slot open. Older saved drafts may contain a longer bench.'),
+  "substituteKeeperSlots": zod.array(zod.number().min(getLineupResponseDraftStateOneSubstituteKeeperSlotsItemMin).max(getLineupResponseDraftStateOneSubstituteKeeperSlotsItemMax)).max(getLineupResponseDraftStateOneSubstituteKeeperSlotsMax).optional().describe('Zero-based bench slots designated as goalkeepers, using the selected keeper kit.')
+}),zod.null()])
+}),
+  "players": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "jerseyNumber": zod.number().nullish()
+})),
+  "coaches": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "jerseyNumber": zod.number().nullish()
+}))
+})
+
+
+export const saveLineupBodyVersionMin = 0;
+
+export const saveLineupBodyStateTitleMax = 100;
+
+export const saveLineupBodyStateStartersItemLabelMax = 8;
+
+export const saveLineupBodyStateStartersItemXMin = 5;
+export const saveLineupBodyStateStartersItemXMax = 95;
+
+export const saveLineupBodyStateStartersItemYMin = 5;
+export const saveLineupBodyStateStartersItemYMax = 95;
+
+export const saveLineupBodyStateStartersMin = 11;
+export const saveLineupBodyStateStartersMax = 11;
+
+export const saveLineupBodyStateSubstitutesMax = 30;
+
+export const saveLineupBodyStateSubstituteKeeperSlotsItemMin = 0;
+export const saveLineupBodyStateSubstituteKeeperSlotsItemMax = 5;
+
+export const saveLineupBodyStateSubstituteKeeperSlotsMax = 6;
+
+
+
+export const SaveLineupBody = zod.object({
+  "version": zod.number().min(saveLineupBodyVersionMin),
+  "state": zod.object({
+  "title": zod.string().min(1).max(saveLineupBodyStateTitleMax),
+  "formation": zod.enum(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3 box', '3-4-3 diamond']),
+  "outfieldColor": zod.enum(['sky', 'navy', 'red', 'white', 'yellow', 'royal', 'black']),
+  "keeperColor": zod.enum(['green', 'pink']),
+  "pattern": zod.enum(['plain', 'stripes', 'hoops', 'halves', 'trim']),
+  "pitch": zod.enum(['grass', 'dark', 'blue']),
+  "starters": zod.array(zod.object({
+  "label": zod.string().max(saveLineupBodyStateStartersItemLabelMax),
+  "x": zod.number().min(saveLineupBodyStateStartersItemXMin).max(saveLineupBodyStateStartersItemXMax),
+  "y": zod.number().min(saveLineupBodyStateStartersItemYMin).max(saveLineupBodyStateStartersItemYMax),
+  "playerId": zod.number().nullable()
+})).min(saveLineupBodyStateStartersMin).max(saveLineupBodyStateStartersMax),
+  "substitutes": zod.array(zod.number().nullable()).max(saveLineupBodyStateSubstitutesMax).describe('Six jersey slots; null leaves a slot open. Older saved drafts may contain a longer bench.'),
+  "substituteKeeperSlots": zod.array(zod.number().min(saveLineupBodyStateSubstituteKeeperSlotsItemMin).max(saveLineupBodyStateSubstituteKeeperSlotsItemMax)).max(saveLineupBodyStateSubstituteKeeperSlotsMax).optional().describe('Zero-based bench slots designated as goalkeepers, using the selected keeper kit.')
+})
+})
+
+export const saveLineupResponseStateOneTitleMax = 100;
+
+export const saveLineupResponseStateOneStartersItemLabelMax = 8;
+
+export const saveLineupResponseStateOneStartersItemXMin = 5;
+export const saveLineupResponseStateOneStartersItemXMax = 95;
+
+export const saveLineupResponseStateOneStartersItemYMin = 5;
+export const saveLineupResponseStateOneStartersItemYMax = 95;
+
+export const saveLineupResponseStateOneStartersMin = 11;
+export const saveLineupResponseStateOneStartersMax = 11;
+
+export const saveLineupResponseStateOneSubstitutesMax = 30;
+
+export const saveLineupResponseStateOneSubstituteKeeperSlotsItemMin = 0;
+export const saveLineupResponseStateOneSubstituteKeeperSlotsItemMax = 5;
+
+export const saveLineupResponseStateOneSubstituteKeeperSlotsMax = 6;
+
+
+
+export const SaveLineupResponse = zod.object({
+  "version": zod.number(),
+  "state": zod.union([zod.object({
+  "title": zod.string().min(1).max(saveLineupResponseStateOneTitleMax),
+  "formation": zod.enum(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3 box', '3-4-3 diamond']),
+  "outfieldColor": zod.enum(['sky', 'navy', 'red', 'white', 'yellow', 'royal', 'black']),
+  "keeperColor": zod.enum(['green', 'pink']),
+  "pattern": zod.enum(['plain', 'stripes', 'hoops', 'halves', 'trim']),
+  "pitch": zod.enum(['grass', 'dark', 'blue']),
+  "starters": zod.array(zod.object({
+  "label": zod.string().max(saveLineupResponseStateOneStartersItemLabelMax),
+  "x": zod.number().min(saveLineupResponseStateOneStartersItemXMin).max(saveLineupResponseStateOneStartersItemXMax),
+  "y": zod.number().min(saveLineupResponseStateOneStartersItemYMin).max(saveLineupResponseStateOneStartersItemYMax),
+  "playerId": zod.number().nullable()
+})).min(saveLineupResponseStateOneStartersMin).max(saveLineupResponseStateOneStartersMax),
+  "substitutes": zod.array(zod.number().nullable()).max(saveLineupResponseStateOneSubstitutesMax).describe('Six jersey slots; null leaves a slot open. Older saved drafts may contain a longer bench.'),
+  "substituteKeeperSlots": zod.array(zod.number().min(saveLineupResponseStateOneSubstituteKeeperSlotsItemMin).max(saveLineupResponseStateOneSubstituteKeeperSlotsItemMax)).max(saveLineupResponseStateOneSubstituteKeeperSlotsMax).optional().describe('Zero-based bench slots designated as goalkeepers, using the selected keeper kit.')
+}),zod.null()])
+})
+
+
+
+export const shareLineupBodyCoachIdsMax = 20;
+
+
+
+export const ShareLineupBody = zod.object({
+  "version": zod.number().min(1),
+  "coachIds": zod.array(zod.number()).min(1).max(shareLineupBodyCoachIdsMax)
+})
+
+export const ShareLineupResponse = zod.object({
+  "snapshotId": zod.string(),
+  "chatId": zod.number()
+})
+
+
+export const getLineupSnapshotResponseStateTitleMax = 100;
+
+export const getLineupSnapshotResponseStateStartersItemLabelMax = 8;
+
+export const getLineupSnapshotResponseStateStartersItemXMin = 5;
+export const getLineupSnapshotResponseStateStartersItemXMax = 95;
+
+export const getLineupSnapshotResponseStateStartersItemYMin = 5;
+export const getLineupSnapshotResponseStateStartersItemYMax = 95;
+
+export const getLineupSnapshotResponseStateStartersMin = 11;
+export const getLineupSnapshotResponseStateStartersMax = 11;
+
+export const getLineupSnapshotResponseStateSubstitutesMax = 30;
+
+export const getLineupSnapshotResponseStateSubstituteKeeperSlotsItemMin = 0;
+export const getLineupSnapshotResponseStateSubstituteKeeperSlotsItemMax = 5;
+
+export const getLineupSnapshotResponseStateSubstituteKeeperSlotsMax = 6;
+
+
+
+export const GetLineupSnapshotResponse = zod.object({
+  "id": zod.string(),
+  "teamName": zod.string(),
+  "state": zod.object({
+  "title": zod.string().min(1).max(getLineupSnapshotResponseStateTitleMax),
+  "formation": zod.enum(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3 box', '3-4-3 diamond']),
+  "outfieldColor": zod.enum(['sky', 'navy', 'red', 'white', 'yellow', 'royal', 'black']),
+  "keeperColor": zod.enum(['green', 'pink']),
+  "pattern": zod.enum(['plain', 'stripes', 'hoops', 'halves', 'trim']),
+  "pitch": zod.enum(['grass', 'dark', 'blue']),
+  "starters": zod.array(zod.object({
+  "label": zod.string().max(getLineupSnapshotResponseStateStartersItemLabelMax),
+  "x": zod.number().min(getLineupSnapshotResponseStateStartersItemXMin).max(getLineupSnapshotResponseStateStartersItemXMax),
+  "y": zod.number().min(getLineupSnapshotResponseStateStartersItemYMin).max(getLineupSnapshotResponseStateStartersItemYMax),
+  "playerId": zod.number().nullable()
+})).min(getLineupSnapshotResponseStateStartersMin).max(getLineupSnapshotResponseStateStartersMax),
+  "substitutes": zod.array(zod.number().nullable()).max(getLineupSnapshotResponseStateSubstitutesMax).describe('Six jersey slots; null leaves a slot open. Older saved drafts may contain a longer bench.'),
+  "substituteKeeperSlots": zod.array(zod.number().min(getLineupSnapshotResponseStateSubstituteKeeperSlotsItemMin).max(getLineupSnapshotResponseStateSubstituteKeeperSlotsItemMax)).max(getLineupSnapshotResponseStateSubstituteKeeperSlotsMax).optional().describe('Zero-based bench slots designated as goalkeepers, using the selected keeper kit.')
+}),
+  "players": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "jerseyNumber": zod.number().nullish()
+})),
+  "createdAt": zod.string()
+})
+
+
 export const GetClubAccessResponse = zod.object({
   "members": zod.array(zod.object({
   "personId": zod.number(),

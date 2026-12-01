@@ -20,6 +20,7 @@ import { LoadingScreen, ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
+import { getLineupSnapshotId, LineupMessagePreview } from "@/components/lineup/shared-lineup-card";
 
 export default function ChatPage() {
   const params = useParams();
@@ -183,7 +184,9 @@ export default function ChatPage() {
                           : "bg-background border rounded-bl-md"
                       }`}
                     >
-                      {m.body}
+                      {getLineupSnapshotId(m.body)
+                        ? <LineupMessagePreview body={m.body} />
+                        : m.body}
                     </div>
                     <span className="text-[10px] text-muted-foreground px-1.5 mt-0.5 flex items-center gap-1">
                       {format(new Date(m.createdAt), "h:mm a")}

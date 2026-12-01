@@ -20,9 +20,11 @@ import developmentRouter from "./development";
 import learningPreferencesRouter from "./learning-preferences";
 import platformRouter from "./platform";
 import leaveTeamRouter from "./leave-team";
+import lineupsRouter from "./lineups";
 
 const router: IRouter = Router();
 router.use(attendanceRouter);
+router.use(lineupsRouter);
 
 router.use(healthRouter);
 router.use(onboardingRouter);
