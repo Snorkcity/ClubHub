@@ -185,6 +185,37 @@ describe("Private coach lineups", () => {
     expect(image.body.players[0]).toEqual({ id: ids.player, name: "player Test", jerseyNumber: null });
     expect(image.headers["cache-control"]).toContain("no-store");
   });
+  it("reuses an existing direct chat with the same coach instead of creating a new chat", async () => {
+    const second = await request(app).post(`/api/teams/${teamId}/lineup/share`).set(as("coach"))
+      .send({ version, coachIds: [ids.coach2] });
+    expect(second.status).toBe(201);
+    expect(second.body.chatId).toBe(chatId);
+    expect(second.body.snapshotId).not.toBe(snapshotId);
+
+    const msgs = await request(app).get(`/api/chats/${chatId}/messages`).set(as("coach2"));
+    expect(msgs.status).toBe(200);
+    expect(msgs.body.map((m: { body: string }) => m.body)).toContain(`Nahreo lineup: ${second.body.snapshotId}`);
+  });
+  it("reuses a pre-existing group chat only when membership matches exactly and never reuses a team chat", async () => {
+    const [teamChat] = await db.insert(chatsTable).values({
+      clubId, teamId, name: "All team chat", type: "team",
+    }).returning();
+    await db.insert(chatMembersTable).values([ids.coach, ids.coach2, ids.coach3].map((userId) => ({ chatId: teamChat.id, userId })));
+
+    const [groupChat] = await db.insert(chatsTable).values({
+      clubId, teamId: null, name: "Coaching staff", type: "group",
+    }).returning();
+    await db.insert(chatMembersTable).values([ids.coach, ids.coach2, ids.coach3].map((userId) => ({ chatId: groupChat.id, userId })));
+
+    const shared = await request(app).post(`/api/teams/${teamId}/lineup/share`).set(as("coach"))
+      .send({ version, coachIds: [ids.coach2, ids.coach3] });
+    expect(shared.status).toBe(201);
+    expect(shared.body.chatId).toBe(groupChat.id);
+    expect(shared.body.chatId).not.toBe(teamChat.id);
+
+    await db.delete(chatMembersTable).where(eq(chatMembersTable.chatId, teamChat.id));
+    await db.delete(chatsTable).where(eq(chatsTable.id, teamChat.id));
+  });
   it("a copied snapshot ID never grants access to unselected coaches or other roles", async () => {
     for (const role of ["coach3", "player", "manager", "admin", "outsider"]) {
       expect((await request(app).get(`/api/lineup-snapshots/${snapshotId}`).set(as(role))).status).toBe(403);

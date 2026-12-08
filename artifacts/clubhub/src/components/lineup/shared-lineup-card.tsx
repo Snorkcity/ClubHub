@@ -1,5 +1,6 @@
-import { Link } from "wouter";
-import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
 import { useGetLineupSnapshot, getGetLineupSnapshotQueryKey } from "@workspace/api-client-react";
 import { LineupPitch, type LineupPlayer, type LineupState } from "@/components/lineup/lineup-pitch";
 
@@ -14,27 +15,53 @@ export function getLineupSnapshotId(body: string) {
 }
 
 export function SharedLineupCard({ snapshotId, compact = false }: { snapshotId: string; compact?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   const query = useGetLineupSnapshot(snapshotId, {
     query: { queryKey: getGetLineupSnapshotQueryKey(snapshotId), enabled: !!snapshotId },
   });
   if (query.isLoading) return <div className="shared-lineup-skeleton" aria-label="Loading shared lineup" />;
   if (query.isError || !query.data) return <div className="rounded-xl border border-border/70 bg-background/70 p-3 text-xs text-muted-foreground">This shared lineup is unavailable.</div>;
   const snapshot = query.data;
+  const pitchState = snapshot.state as LineupState;
+  const pitchPlayers = snapshot.players as LineupPlayer[];
+
   return (
-    <Link
-      href={`/lineup/shared/${encodeURIComponent(snapshot.id)}`}
-      className={`shared-lineup-card ${compact ? "shared-lineup-compact" : ""}`}
-      data-testid={`link-shared-lineup-${snapshot.id}`}
-    >
-      <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{snapshot.state.title}</p>
-          <p className="text-[11px] text-muted-foreground">{snapshot.teamName} · {snapshot.state.formation}</p>
-        </div>
-        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </div>
-      <LineupPitch state={snapshot.state as LineupState} players={snapshot.players as LineupPlayer[]} readOnly includeBench />
-    </Link>
+    <>
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        className={`shared-lineup-card ${compact ? "shared-lineup-compact" : ""}`}
+        aria-label={`View ${snapshot.state.title} lineup picture`}
+        data-testid={`button-shared-lineup-${snapshot.id}`}
+      >
+        <LineupPitch state={pitchState} players={pitchPlayers} readOnly includeBench />
+      </button>
+
+      <Dialog.Root open={expanded} onOpenChange={setExpanded}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="shared-lineup-lightbox-backdrop" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            className="shared-lineup-lightbox"
+          >
+            <Dialog.Title className="sr-only">{snapshot.state.title}</Dialog.Title>
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                className="shared-lineup-lightbox-close"
+                aria-label="Close lineup picture"
+                data-testid="button-close-shared-lineup"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </Dialog.Close>
+            <div className="shared-lineup-lightbox-frame">
+              <LineupPitch state={pitchState} players={pitchPlayers} readOnly includeBench />
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }
 

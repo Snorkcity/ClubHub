@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type RequestHandler } from "express";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   db, lineupsTable, lineupSnapshotsTable, teamsTable, clubsTable, usersTable,
   teamMembersTable, clubMembersTable, chatsTable, chatMembersTable, messagesTable,
@@ -111,21 +111,67 @@ router.post("/teams/:teamId/lineup/share", requireAuth, coachOnly, async (req, r
     const error = selectionError(state, new Set(players.map((p) => p.id)), team.belcoKits);
     if (error) return { status: 400, error };
     const selectedIds = new Set([...state.starters.map((s) => s.playerId), ...state.substitutes]);
-    // Use a new restricted conversation: never leak a snapshot into a team
-    // chat which may already contain players, managers or guardians.
-    const [chat] = await tx.insert(chatsTable).values({
-      clubId, teamId, name: `Coaches · ${state.title}`, type: ids.length === 1 ? "direct" : "group",
-    }).returning();
-    await tx.insert(chatMembersTable).values([localUser.id, ...ids].map((userId) => ({ chatId: chat.id, userId })));
+    const targetMemberIds = [localUser.id, ...ids].sort((a, b) => a - b);
+    const targetKey = targetMemberIds.join(",");
+    const targetType = ids.length === 1 ? "direct" : "group";
+
+    // Reuse an existing direct/group conversation in this club when its
+    // membership is the exact same set of coaches. Never reuse a team chat
+    // or any chat containing non-coach or extra members.
+    const candidateChats = await tx
+      .select({ id: chatsTable.id })
+      .from(chatsTable)
+      .innerJoin(chatMembersTable, eq(chatMembersTable.chatId, chatsTable.id))
+      .where(and(
+        eq(chatsTable.clubId, clubId),
+        eq(chatsTable.type, targetType),
+        eq(chatMembersTable.userId, localUser.id),
+      ));
+    let chatId: number | null = null;
+    if (candidateChats.length) {
+      const candidateIds = candidateChats.map((c) => c.id);
+      const memberRows = await tx
+        .select({ chatId: chatMembersTable.chatId, userId: chatMembersTable.userId })
+        .from(chatMembersTable)
+        .where(inArray(chatMembersTable.chatId, candidateIds));
+      const membersByChat = new Map<number, number[]>();
+      for (const row of memberRows) {
+        const list = membersByChat.get(row.chatId) ?? [];
+        list.push(row.userId);
+        membersByChat.set(row.chatId, list);
+      }
+      const exactChatIds = candidateIds.filter((id) => {
+        const members = [...new Set(membersByChat.get(id) ?? [])].sort((a, b) => a - b);
+        return members.join(",") === targetKey;
+      });
+      if (exactChatIds.length === 1) {
+        chatId = exactChatIds[0];
+      } else if (exactChatIds.length > 1) {
+        const [latestMsg] = await tx
+          .select({ chatId: messagesTable.chatId })
+          .from(messagesTable)
+          .where(inArray(messagesTable.chatId, exactChatIds))
+          .orderBy(desc(messagesTable.createdAt), desc(messagesTable.id))
+          .limit(1);
+        chatId = latestMsg?.chatId ?? Math.max(...exactChatIds);
+      }
+    }
+    if (chatId === null) {
+      const [created] = await tx.insert(chatsTable).values({
+        clubId, teamId, name: `Coaches · ${state.title}`, type: targetType,
+      }).returning();
+      chatId = created.id;
+      await tx.insert(chatMembersTable).values(targetMemberIds.map((userId) => ({ chatId: created.id, userId })));
+    }
     const snapshotId = randomUUID();
     await tx.insert(lineupSnapshotsTable).values({
-      id: snapshotId, teamId, coachId: localUser.id, chatId: chat.id, teamName: team.teamName,
+      id: snapshotId, teamId, coachId: localUser.id, chatId, teamName: team.teamName,
       state, players: players.filter((p) => selectedIds.has(p.id)),
     });
     await tx.insert(messagesTable).values({
-      chatId: chat.id, authorId: localUser.id, body: `Nahreo lineup: ${snapshotId}`,
+      chatId, authorId: localUser.id, body: `Nahreo lineup: ${snapshotId}`,
     });
-    return { status: 201, snapshotId, chatId: chat.id };
+    return { status: 201, snapshotId, chatId };
   });
   if ("error" in result) { res.status(result.status).json({ error: result.error }); return; }
   res.status(201).json({ snapshotId: result.snapshotId, chatId: result.chatId });

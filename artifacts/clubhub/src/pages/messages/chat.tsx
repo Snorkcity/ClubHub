@@ -177,17 +177,19 @@ export default function ChatPage() {
                         {m.author.firstName} {m.author.lastName}
                       </span>
                     )}
-                    <div
-                      className={`px-3.5 py-2 text-sm whitespace-pre-line break-words rounded-2xl ${
-                        own
-                          ? "bg-primary text-primary-foreground rounded-br-md"
-                          : "bg-background border rounded-bl-md"
-                      }`}
-                    >
-                      {getLineupSnapshotId(m.body)
-                        ? <LineupMessagePreview body={m.body} />
-                        : m.body}
-                    </div>
+                    {getLineupSnapshotId(m.body) ? (
+                      <LineupMessagePreview body={m.body} />
+                    ) : (
+                      <div
+                        className={`px-3.5 py-2 text-sm whitespace-pre-line break-words rounded-2xl ${
+                          own
+                            ? "bg-primary text-primary-foreground rounded-br-md"
+                            : "bg-background border rounded-bl-md"
+                        }`}
+                      >
+                        {m.body}
+                      </div>
+                    )}
                     <span className="text-[10px] text-muted-foreground px-1.5 mt-0.5 flex items-center gap-1">
                       {format(new Date(m.createdAt), "h:mm a")}
                       {otherMemberCount > 0 && (

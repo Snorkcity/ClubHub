@@ -3,11 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useLocation } from "wouter";
 import {
-  AlertTriangle, Check, ChevronDown, Loader2, RotateCcw, Share2, Shirt, Trash2, X,
+  AlertTriangle, ArrowLeft, Check, ChevronDown, Loader2, RotateCcw, Share2, Shirt, Trash2, X,
 } from "lucide-react";
 import {
   useGetLineup, getGetLineupQueryKey, useGetMe, getGetMeQueryKey,
-  useSaveLineup, useShareLineup, getListChatsQueryKey,
+  useSaveLineup, useShareLineup, getListChatsQueryKey, getListMessagesQueryKey,
   type LineupState, type LineupWorkspace,
 } from "@workspace/api-client-react";
 import type { LineupPlayer, LineupSlot } from "@/components/lineup/lineup-pitch";
@@ -113,6 +113,14 @@ export default function LineupPage() {
   );
   const selected = selectLineupTeam(coachTeams, activeTeamId);
 
+  const goBack = () => {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      setLocation("/home");
+    }
+  };
+
   if (isLoading) return <LoadingScreen message="Loading your coaching teams..." />;
   if (isError || !me) return <ErrorState onRetry={() => void refetch()} />;
 
@@ -120,7 +128,13 @@ export default function LineupPage() {
     return (
       <div className="lineup-page">
         <header className="lineup-topbar">
-          <div><div className="lineup-eyebrow">NAHREO / COACH TOOLS</div><h1>Lineup</h1></div>
+          <div className="lineup-topbar-left">
+            <button type="button" onClick={goBack} className="lineup-back-btn" aria-label="Go back" data-testid="button-lineup-back">
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back</span>
+            </button>
+            <div className="min-w-0"><div className="lineup-eyebrow">NAHREO / COACH TOOLS</div><h1>Lineup</h1></div>
+          </div>
         </header>
         <main className="lineup-team-picker">
           <span className="lineup-picker-mark"><Shirt className="h-6 w-6" /></span>
@@ -349,9 +363,18 @@ function LineupEditor({ personId, teamId }: { personId: number; teamId: number }
     try {
       const result = await shareMutateRef.current({ teamId, data: { version: versionRef.current, coachIds: selectedCoaches } });
       void queryClient.invalidateQueries({ queryKey: getListChatsQueryKey() });
+      void queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(result.chatId) });
       setLocation(`/messages/${result.chatId}`);
     } catch {
       setShareError("Couldn’t share this lineup. Please try again.");
+    }
+  };
+
+  const goBack = () => {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      setLocation("/home");
     }
   };
 
@@ -366,9 +389,15 @@ function LineupEditor({ personId, teamId }: { personId: number; teamId: number }
   return (
     <div className="lineup-page">
       <header className="lineup-topbar">
-        <div className="min-w-0">
-          <div className="lineup-eyebrow">NAHREO / COACH TOOLS</div>
-          <h1>{query.data.teamName}<span>Lineup workspace</span></h1>
+        <div className="lineup-topbar-left">
+          <button type="button" onClick={goBack} className="lineup-back-btn" aria-label="Go back" data-testid="button-lineup-back">
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back</span>
+          </button>
+          <div className="min-w-0">
+            <div className="lineup-eyebrow">NAHREO / COACH TOOLS</div>
+            <h1>{query.data.teamName}<span>Lineup workspace</span></h1>
+          </div>
         </div>
         <div className={`lineup-save-state lineup-save-${status}`} role="status" data-testid="status-lineup-save">
           {status === "saving" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : status === "saved" ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
