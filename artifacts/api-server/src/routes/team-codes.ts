@@ -14,6 +14,7 @@ import {
 } from "@workspace/api-zod";
 import { findOrClaimUser, loadClerkIdentity, requireAuth, type AuthedRequest } from "../lib/auth";
 import { isTeamStaff } from "../lib/authz";
+import { notifyTeamMemberJoined } from "../lib/notifications";
 
 const router = Router();
 const APP_URL = (process.env.WEB_APP_URL ?? "https://app.nahreo.com").replace(/\/$/, "");
@@ -136,15 +137,16 @@ router.post("/team-codes/join", codeLimit, async (req, res) => {
       }).returning();
     }
     const base = { teamId: team.id, clubId: team.clubId };
+    const memberName = `${person.firstName} ${person.lastName}`.trim();
     if (body.role === "guardian") {
       const linked = await tx.select({ id: guardianshipsTable.id }).from(guardianshipsTable)
         .innerJoin(teamMembersTable, and(eq(teamMembersTable.userId, guardianshipsTable.playerId),
           eq(teamMembersTable.teamId, team.id), eq(teamMembersTable.role, "player")))
         .where(and(eq(guardianshipsTable.guardianId, person.id), eq(guardianshipsTable.canManage, true)));
       if (!linked.length) {
-        await tx.insert(teamJoinRequestsTable).values({
+        const insertedRequest = await tx.insert(teamJoinRequestsTable).values({
           teamId: team.id, userId: person.id, childName: body.childName!.trim(),
-        }).onConflictDoNothing();
+        }).onConflictDoNothing().returning({ id: teamJoinRequestsTable.id });
         const [request] = await tx.select().from(teamJoinRequestsTable)
           .where(and(eq(teamJoinRequestsTable.teamId, team.id), eq(teamJoinRequestsTable.userId, person.id))).for("update");
         // Approval may have committed while this join was waiting on the
@@ -157,15 +159,31 @@ router.post("/team-codes/join", codeLimit, async (req, res) => {
         if (!confirmed.length) {
           // A subsequently removed family link must never be re-granted by
           // a previously approved request.
+          let reopened = false;
           if (request.status === "approved") {
             await tx.update(teamJoinRequestsTable).set({ status: "pending", reviewedBy: null })
               .where(eq(teamJoinRequestsTable.id, request.id));
+            reopened = true;
           }
-          return { ...base, status: request.status === "rejected" ? "rejected" as const : "pending" as const };
+          const requestStatus = request.status === "rejected" ? "rejected" as const : "pending" as const;
+          return {
+            ...base,
+            status: requestStatus,
+            notify: requestStatus === "pending" && (insertedRequest.length > 0 || reopened)
+              ? {
+                  teamName: team.name,
+                  userId: person.id,
+                  memberName,
+                  role: "guardian" as const,
+                  pendingGuardianChildName: body.childName!.trim(),
+                }
+              : null,
+          };
         }
       }
     }
     await tx.insert(clubMembersTable).values({ clubId: team.clubId, userId: person.id, role: "member" }).onConflictDoNothing();
+    let shouldNotifyJoin = false;
     if (body.role === "player" || body.role === "manager") {
       // Code holders may choose manager, but never coach or club admin.
       // Preserve existing staff roles when joining again.
@@ -179,9 +197,11 @@ router.post("/team-codes/join", codeLimit, async (req, res) => {
         return { error: "You have an individual staff invitation. Accept that invitation to activate your staff access.", statusCode: 409 };
       if (!membership.length) {
         await tx.insert(teamMembersTable).values({ teamId: team.id, userId: person.id, role: body.role });
+        shouldNotifyJoin = true;
       } else if (body.role === "manager" && membership.every((m) => m.role === "player")) {
         await tx.update(teamMembersTable).set({ role: "manager" })
           .where(and(eq(teamMembersTable.teamId, team.id), eq(teamMembersTable.userId, person.id)));
+        shouldNotifyJoin = true;
       }
       await tx.update(teamInvitationsTable).set({ acceptedAt: new Date() })
         .where(and(eq(teamInvitationsTable.teamId, team.id), eq(teamInvitationsTable.personId, person.id),
@@ -190,10 +210,32 @@ router.post("/team-codes/join", codeLimit, async (req, res) => {
     const [chat] = await tx.select().from(chatsTable)
       .where(and(eq(chatsTable.teamId, team.id), eq(chatsTable.type, "team")));
     if (chat) await tx.insert(chatMembersTable).values({ chatId: chat.id, userId: person.id }).onConflictDoNothing();
-    return { ...base, status: "joined" as const };
+    return {
+      ...base,
+      status: "joined" as const,
+      notify: shouldNotifyJoin && (body.role === "player" || body.role === "manager")
+        ? {
+            teamName: team.name,
+            userId: person.id,
+            memberName,
+            role: body.role,
+          }
+        : null,
+    };
   });
   if ("error" in result) { res.status(result.statusCode!).json({ error: result.error }); return; }
-  res.json(JoinWithTeamCodeResponse.parse(result));
+  if (result.notify) {
+    await notifyTeamMemberJoined({
+      clubId: result.clubId,
+      teamId: result.teamId,
+      ...result.notify,
+    }).catch((err) => req.log.error({ err }, "Failed to send team join notification"));
+  }
+  res.json(JoinWithTeamCodeResponse.parse({
+    teamId: result.teamId,
+    clubId: result.clubId,
+    status: result.status,
+  }));
 });
 
 router.get("/teams/:teamId/join-requests", requireAuth, staff, async (req, res) => {

@@ -20,6 +20,7 @@ import {
 import { requireAuth, requireAccount, loadClerkIdentity, type AuthedRequest } from "../lib/auth";
 import { reconcileInvitedPerson } from "../lib/reconcile-invited-person";
 import { isTeamStaff } from "../lib/authz";
+import { notifyTeamMemberJoined } from "../lib/notifications";
 
 const router: IRouter = Router();
 const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -272,8 +273,9 @@ async function acceptInvitation(req: Request, res: Response, selector: SQL) {
       if (!reconciled)
         return { status: 409, error: "This roster entry has existing history. Ask your club administrator to contact Nahreo so it can be safely linked to your existing account." };
     }
-    const [membership] = await tx.select({ id: teamMembersTable.id }).from(teamMembersTable)
+    const [membership] = await tx.select({ id: teamMembersTable.id, role: teamMembersTable.role }).from(teamMembersTable)
       .where(and(eq(teamMembersTable.teamId, invitation.teamId), eq(teamMembersTable.userId, localUser.id)));
+    const wasAlreadyAccepted = Boolean(invitation.acceptedAt);
     if (invitation.guardianPlayerId) {
       const [player] = await tx.select({ id: teamMembersTable.id }).from(teamMembersTable)
         .where(and(eq(teamMembersTable.teamId, invitation.teamId),
@@ -297,13 +299,43 @@ async function acceptInvitation(req: Request, res: Response, selector: SQL) {
       return { status: 403, error: "You are no longer a member of this team. Ask for a new invitation to rejoin." };
     await tx.update(teamInvitationsTable).set({ acceptedAt: invitation.acceptedAt ?? new Date() })
       .where(eq(teamInvitationsTable.id, invitation.id));
-    return { status: 200, clubId: invitation.clubId, teamId: invitation.teamId };
+    let notify: {
+      teamName: string;
+      userId: number;
+      memberName: string;
+      role: "player" | "manager" | "coach" | "guardian";
+    } | null = null;
+    if (!wasAlreadyAccepted) {
+      const [team] = await tx.select({ name: teamsTable.name }).from(teamsTable)
+        .where(eq(teamsTable.id, invitation.teamId));
+      const role = invitation.guardianPlayerId
+        ? "guardian"
+        : (membership?.role === "coach" || membership?.role === "manager" || membership?.role === "player"
+            ? membership.role
+            : "player");
+      if (team) {
+        notify = {
+          teamName: team.name,
+          userId: localUser.id,
+          memberName: `${localUser.firstName} ${localUser.lastName}`.trim(),
+          role,
+        };
+      }
+    }
+    return { status: 200, clubId: invitation.clubId, teamId: invitation.teamId, notify };
   });
   if ("error" in result)
     return res.status(result.status).json({ error: result.error });
+  if (result.notify) {
+    await notifyTeamMemberJoined({
+      clubId: result.clubId,
+      teamId: result.teamId,
+      ...result.notify,
+    }).catch((err) => req.log.error({ err }, "Failed to send team join notification"));
+  }
   return res.json({
     accepted: true, clubId: result.clubId, teamId: result.teamId,
-    });
+  });
 }
 
 router.post("/team-invitations/accept", requireAccount, async (req, res) => {

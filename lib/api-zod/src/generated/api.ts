@@ -506,7 +506,7 @@ export const ListNotificationsResponse = zod.object({
   "nextCursor": zod.number().nullable(),
   "notifications": zod.array(zod.object({
   "id": zod.number(),
-  "kind": zod.enum(['event', 'post']),
+  "kind": zod.enum(['event', 'post', 'development', 'member']),
   "title": zod.string(),
   "body": zod.string(),
   "deepLink": zod.string(),

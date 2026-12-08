@@ -2182,7 +2182,7 @@ components:
       required: [id, kind, title, body, deepLink, createdAt, readAt, unread]
       properties:
         id: { type: integer }
-        kind: { type: string, enum: [event, post] }
+        kind: { type: string, enum: [event, post, development, member] }
         title: { type: string }
         body: { type: string }
         deepLink: { type: string }

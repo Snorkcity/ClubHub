@@ -1,7 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Bell, CalendarDays, MessageSquare, CheckCircle2 } from "lucide-react";
+import { Bell, CalendarDays, MessageSquare, CheckCircle2, UserPlus } from "lucide-react";
 import {
   listNotifications,
   getListNotificationsQueryKey,
@@ -121,9 +121,24 @@ export default function Notifications() {
         ) : (
           <div className="space-y-2">
             {notifications.map((notif) => {
-              const Icon = notif.kind === "event" ? CalendarDays : MessageSquare;
-              const iconColor = notif.kind === "event" ? "text-emerald-600 dark:text-emerald-400" : "text-blue-600 dark:text-blue-400";
-              const bgColor = notif.kind === "event" ? "bg-emerald-100 dark:bg-emerald-900/30" : "bg-blue-100 dark:bg-blue-900/30";
+              const Icon =
+                notif.kind === "event"
+                  ? CalendarDays
+                  : notif.kind === "member"
+                    ? UserPlus
+                    : MessageSquare;
+              const iconColor =
+                notif.kind === "event"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : notif.kind === "member"
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-blue-600 dark:text-blue-400";
+              const bgColor =
+                notif.kind === "event"
+                  ? "bg-emerald-100 dark:bg-emerald-900/30"
+                  : notif.kind === "member"
+                    ? "bg-amber-100 dark:bg-amber-900/30"
+                    : "bg-blue-100 dark:bg-blue-900/30";
 
               return (
                 <button

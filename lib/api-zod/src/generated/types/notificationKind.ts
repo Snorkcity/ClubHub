@@ -12,4 +12,6 @@ export type NotificationKind = typeof NotificationKind[keyof typeof Notification
 export const NotificationKind = {
   event: 'event',
   post: 'post',
+  development: 'development',
+  member: 'member',
 } as const;

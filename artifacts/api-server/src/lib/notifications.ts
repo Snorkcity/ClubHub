@@ -1,8 +1,8 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import webpush from "web-push";
 import { personBelongsToClub } from "./club-membership";
 import {
-  db, guardianshipsTable, notificationRecipientsTable, notificationsTable,
+  clubMembersTable, db, guardianshipsTable, notificationRecipientsTable, notificationsTable,
   pushSubscriptionsTable, teamMembersTable, teamsTable, usersTable,
 } from "@workspace/db";
 
@@ -78,7 +78,7 @@ export async function deliverPush(userIds: number[], payload: { title: string; b
 }
 
 export async function createNotification(input: {
-  clubId: number; actorId: number; kind: "event" | "post" | "development"; title: string; body: string;
+  clubId: number; actorId: number; kind: "event" | "post" | "development" | "member"; title: string; body: string;
   deepLink: string; recipientIds: number[];
 }) {
   const recipientIds = [...new Set(input.recipientIds)].filter((id) => id !== input.actorId);
@@ -90,4 +90,89 @@ export async function createNotification(input: {
   await db.insert(notificationRecipientsTable).values(recipientIds.map((userId) => ({ notificationId: notification.id, userId })));
   // Notifications are durable before this intentionally best-effort operation.
   await deliverPush(recipientIds, notification).catch(() => undefined);
+}
+
+/**
+ * Resolves the single contact for new-member join alerts on a team:
+ * the earliest coach or manager added to the team (excluding the joining user),
+ * falling back to the club admin if the team has no coach or manager yet.
+ */
+export async function resolveTeamJoinAlertRecipients(
+  clubId: number,
+  teamId: number,
+  excludeUserId: number,
+): Promise<number[]> {
+  const [team] = await db.select({ id: teamsTable.id }).from(teamsTable)
+    .where(and(eq(teamsTable.id, teamId), eq(teamsTable.clubId, clubId)));
+  if (!team) return [];
+
+  const [firstStaff] = await db
+    .select({ userId: teamMembersTable.userId })
+    .from(teamMembersTable)
+    .innerJoin(usersTable, eq(teamMembersTable.userId, usersTable.id))
+    .where(and(
+      eq(teamMembersTable.teamId, teamId),
+      inArray(teamMembersTable.role, ["coach", "manager"]),
+      ne(teamMembersTable.userId, excludeUserId),
+      personBelongsToClub(clubId),
+    ))
+    .orderBy(asc(teamMembersTable.id))
+    .limit(1);
+  if (firstStaff) return [firstStaff.userId];
+
+  const [clubAdmin] = await db
+    .select({ userId: clubMembersTable.userId })
+    .from(clubMembersTable)
+    .innerJoin(usersTable, eq(clubMembersTable.userId, usersTable.id))
+    .where(and(
+      eq(clubMembersTable.clubId, clubId),
+      eq(clubMembersTable.role, "admin"),
+      ne(clubMembersTable.userId, excludeUserId),
+    ))
+    .orderBy(asc(clubMembersTable.id))
+    .limit(1);
+  return clubAdmin ? [clubAdmin.userId] : [];
+}
+
+const JOIN_ROLE_LABELS: Record<"player" | "manager" | "coach" | "guardian", string> = {
+  player: "Player",
+  manager: "Manager",
+  coach: "Coach",
+  guardian: "Parent/Guardian",
+};
+
+export async function notifyTeamMemberJoined(input: {
+  clubId: number;
+  teamId: number;
+  teamName: string;
+  userId: number;
+  memberName: string;
+  role: "player" | "manager" | "coach" | "guardian";
+  pendingGuardianChildName?: string;
+}) {
+  const recipientIds = await resolveTeamJoinAlertRecipients(
+    input.clubId,
+    input.teamId,
+    input.userId,
+  );
+  if (!recipientIds.length) return;
+
+  const isGuardianRequest = Boolean(input.pendingGuardianChildName);
+  const title = isGuardianRequest
+    ? `New join request for ${input.teamName}`
+    : `New member joined ${input.teamName}`;
+  const body = isGuardianRequest
+    ? `${input.memberName} requested to join ${input.teamName} as a Parent/Guardian for ${input.pendingGuardianChildName}.`
+    : `${input.memberName} joined ${input.teamName} as a ${JOIN_ROLE_LABELS[input.role]}.`;
+  const deepLink = isGuardianRequest ? "/people" : `/people/${input.userId}`;
+
+  await createNotification({
+    clubId: input.clubId,
+    actorId: input.userId,
+    kind: "member",
+    title,
+    body,
+    deepLink,
+    recipientIds,
+  });
 }
