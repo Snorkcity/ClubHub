@@ -3,6 +3,7 @@ import { PageLoader } from "@/components/ui/page-loader";
 import { ClerkProvider, SignIn, SignUp, SignOutButton, Show, useClerk, useAuth } from '@clerk/react';
 import { setAuthTokenGetter, setBaseUrl, setClubIdGetter } from '@workspace/api-client-react';
 import { bindClubAccount, selectedClubId, switchClub } from "@/lib/active-club";
+import { bindPersistedQueryCache, clearPersistedQueryCache } from "@/lib/query-cache";
 import { captureSetupInvitation, getSetupInvitation } from "@/lib/setup-invitation";
 import { captureTeamInvitation, getTeamInvitationRedirect } from "@/lib/team-invitation";
 import { PendingInvitations } from "@/components/people/pending-invitations";
@@ -49,7 +50,10 @@ const Lineup = lazy(() => import("@/pages/lineup"));
 const SharedLineup = lazy(() => import("@/pages/lineup/shared"));
 import Shell from "@/components/layout/shell";
 const GetStarted = lazy(() => import("@/pages/get-started"));
-import { useGetOnboardingStatus, useGetPlatformAccess, getGetPlatformAccessQueryKey } from "@workspace/api-client-react";
+import {
+  useGetOnboardingStatus, getGetOnboardingStatusQueryKey,
+  useGetPlatformAccess, getGetPlatformAccessQueryKey,
+} from "@workspace/api-client-react";
 import { Loader2 } from "lucide-react";
 
 const clerkPubKey = resolveClerkPublishableKey(
@@ -155,9 +159,12 @@ setAuthTokenGetter(() => (latestGetToken ? latestGetToken() : null));
 setClubIdGetter(selectedClubId);
 
 function ApiAuthBinder() {
-  const { getToken, userId } = useAuth();
+  const { getToken, userId, isLoaded } = useAuth();
   latestGetToken = getToken;
   bindClubAccount(userId ?? null);
+  if (isLoaded) {
+    bindPersistedQueryCache(queryClient, userId ?? null, selectedClubId());
+  }
   useEffect(() => {
     return () => {
       latestGetToken = null;
@@ -178,6 +185,7 @@ function ClerkQueryClientCacheInvalidator() {
         prevUserIdRef.current !== undefined &&
         prevUserIdRef.current !== userId
       ) {
+        clearPersistedQueryCache();
         queryClient.clear();
       }
       prevUserIdRef.current = userId;
@@ -203,21 +211,25 @@ function HomeRedirect() {
 
 function ProtectedRouteInner({ component: Component }: { component: any }) {
   const [route] = useLocation();
-  const { data: status, isLoading, isError, refetch } =
-    useGetOnboardingStatus();
+  // Fire onboarding and platform access checks in parallel so returning users
+  // don't wait through sequential startup round-trips.
+  const { data: status, isLoading, isError, refetch } = useGetOnboardingStatus(undefined, {
+    query: { queryKey: getGetOnboardingStatusQueryKey(), staleTime: 60_000 },
+  });
+  const access = useGetPlatformAccess({
+    query: { queryKey: getGetPlatformAccessQueryKey(), staleTime: 30_000, refetchOnWindowFocus: true },
+  });
   const pending = useGetPendingTeamInvitations({
     query: {
       queryKey: getGetPendingTeamInvitationsQueryKey(),
       enabled: status?.needsOnboarding === false,
-      staleTime: 5_000,
+      staleTime: 15_000,
       refetchInterval: 30_000,
       refetchOnWindowFocus: true,
     },
   });
-  const access = useGetPlatformAccess({
-    query: { queryKey: getGetPlatformAccessQueryKey(), enabled: status?.needsOnboarding === false, staleTime: 30_000, refetchOnWindowFocus: true },
-  });
   const clubs = access.data?.clubs;
+  const hasEstablishedClub = Boolean(clubs && clubs.length > 0);
   const selected = selectedClubId();
   const replacement = clubs?.length && selected && !clubs.some((club) => String(club.id) === selected)
     ? clubs[0] : undefined;
@@ -252,20 +264,6 @@ function ProtectedRouteInner({ component: Component }: { component: any }) {
     return <Redirect to="/get-started" />;
   }
 
-  if (pending.isLoading) {
-    return <div className="flex min-h-[100dvh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
-  }
-  if (pending.isError) {
-    return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 p-6">
-      <p role="alert">{(pending.error as any)?.data?.error ?? "We couldn't check your team invitations."}</p>
-      <button className="min-h-12 rounded-xl border px-5" onClick={() => void pending.refetch()}>Try again</button>
-      <SignOutButton><button className="min-h-11 text-primary">Sign out to use another account</button></SignOutButton>
-    </div>;
-  }
-  if (pending.data?.invitations.length && !pending.data.hasEstablishedAccess) {
-    return <PendingInvitations data={pending.data} standalone />;
-  }
-
   if (access.isLoading || replacement) {
     return <div className="flex min-h-[100dvh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
@@ -275,7 +273,24 @@ function ProtectedRouteInner({ component: Component }: { component: any }) {
       <button className="min-h-12 rounded-xl border px-5" onClick={() => void access.refetch()}>Try again</button>
     </div>;
   }
-  if (clubs?.length === 0) {
+
+  // Only block on pending invitations when the user does not already belong to
+  // a club. Established members go straight to the app while invitations load
+  // quietly in the background and appear as an in-app banner if present.
+  if (!hasEstablishedClub) {
+    if (pending.isLoading) {
+      return <div className="flex min-h-[100dvh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+    }
+    if (pending.isError) {
+      return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 p-6">
+        <p role="alert">{(pending.error as any)?.data?.error ?? "We couldn't check your team invitations."}</p>
+        <button className="min-h-12 rounded-xl border px-5" onClick={() => void pending.refetch()}>Try again</button>
+        <SignOutButton><button className="min-h-11 text-primary">Sign out to use another account</button></SignOutButton>
+      </div>;
+    }
+    if (pending.data?.invitations.length && !pending.data.hasEstablishedAccess) {
+      return <PendingInvitations data={pending.data} standalone />;
+    }
     return <div className="flex min-h-[100dvh] items-center justify-center bg-background p-6">
       <div className="w-full max-w-md space-y-5 rounded-3xl border bg-card p-6 text-center shadow-sm">
         <h1 className="text-2xl font-bold">You&apos;re not in a team right now</h1>
