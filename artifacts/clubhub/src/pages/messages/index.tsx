@@ -5,7 +5,8 @@ import { MessageSquare, Users, Hash, Plus, MessageCircle, Search, Check } from "
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListChats, getListChatsQueryKey, useGetMe, getGetMeQueryKey,
-  useListPeople, getListPeopleQueryKey, useCreateChat,
+  useListPeople, getListPeopleQueryKey, useListTeamMembers, getListTeamMembersQueryKey,
+  useListTeams, getListTeamsQueryKey, useCreateChat,
 } from "@workspace/api-client-react";
 
 import { useActiveTeam } from "@/lib/active-team";
@@ -144,12 +145,70 @@ function NewChatDialog({ myId }: { myId?: number }) {
   const queryClient = useQueryClient();
 
   const { data: me } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
+  const { data: teams } = useListTeams({ query: { queryKey: getListTeamsQueryKey(), enabled: open } });
   const { activeTeamId } = useActiveTeam();
-  const teamId = activeTeamId ?? me?.memberships?.[0]?.teamId;
+  const teamId = activeTeamId ?? me?.memberships?.[0]?.teamId ?? teams?.[0]?.id;
+  const canUseDirectory = Boolean(
+    me?.isClubAdmin ||
+      (teamId != null &&
+        me?.memberships?.some(
+          (m) => m.teamId === teamId && (m.role === "coach" || m.role === "manager"),
+        )),
+  );
   const params = teamId != null ? { teamId } : undefined;
-  const { data: people, isLoading } = useListPeople(params, {
-    query: { queryKey: getListPeopleQueryKey(params), enabled: open },
+  const directoryQuery = useListPeople(params, {
+    query: { queryKey: getListPeopleQueryKey(params), enabled: open && canUseDirectory },
   });
+  const rosterQuery = useListTeamMembers(teamId ?? 0, {
+    query: {
+      queryKey: getListTeamMembersQueryKey(teamId ?? 0),
+      enabled: open && !canUseDirectory && teamId != null,
+    },
+  });
+  const isLoading = canUseDirectory ? directoryQuery.isLoading : rosterQuery.isLoading;
+
+  const people = useMemo(() => {
+    if (canUseDirectory) {
+      return (directoryQuery.data ?? []).map((p) => ({
+        id: p.id,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        fullName: p.fullName,
+        avatarUrl: p.avatarUrl ?? null,
+        roleLabel: null as string | null,
+        sortRank: 1,
+      }));
+    }
+    const ROLE_RANK: Record<string, number> = { coach: 0, manager: 1, player: 2 };
+    const ROLE_LABEL: Record<string, string> = { coach: "Coach", manager: "Manager", player: "Player" };
+    const byId = new Map<number, {
+      id: number;
+      firstName: string;
+      lastName: string;
+      fullName: string;
+      avatarUrl: string | null;
+      roleLabel: string | null;
+      sortRank: number;
+    }>();
+    for (const member of rosterQuery.data ?? []) {
+      const rank = ROLE_RANK[member.role] ?? 3;
+      const existing = byId.get(member.person.id);
+      if (!existing || rank < existing.sortRank) {
+        byId.set(member.person.id, {
+          id: member.person.id,
+          firstName: member.person.firstName,
+          lastName: member.person.lastName,
+          fullName: member.person.fullName,
+          avatarUrl: member.person.avatarUrl ?? null,
+          roleLabel: ROLE_LABEL[member.role] ?? null,
+          sortRank: rank,
+        });
+      }
+    }
+    return [...byId.values()].sort(
+      (a, b) => a.sortRank - b.sortRank || a.fullName.localeCompare(b.fullName),
+    );
+  }, [canUseDirectory, directoryQuery.data, rosterQuery.data]);
 
   const createChat = useCreateChat({
     mutation: {
@@ -238,7 +297,12 @@ function NewChatDialog({ myId }: { myId?: number }) {
                     {p.firstName?.charAt(0)}{p.lastName?.charAt(0)}
                   </AvatarFallback>
                 </Avatar>
-                <span className="flex-1 font-semibold text-sm truncate">{p.fullName}</span>
+                <div className="flex-1 min-w-0">
+                  <span className="block font-semibold text-sm truncate">{p.fullName}</span>
+                  {p.roleLabel && (
+                    <span className="block text-[11px] text-muted-foreground">{p.roleLabel}</span>
+                  )}
+                </div>
                 <span className={`h-5 w-5 rounded-full border flex items-center justify-center shrink-0 ${isSel ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/30"}`}>
                   {isSel && <Check className="h-3.5 w-3.5" />}
                 </span>
