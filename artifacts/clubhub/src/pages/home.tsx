@@ -35,6 +35,10 @@ export default function Home() {
   const { data: teams } = useListTeams({ query: { queryKey: getListTeamsQueryKey() } });
   const activeTeam = teams?.find((t) => t.id === activeTeamId);
 
+  // Mark the active team (or all unread teams when viewing All Teams) as seen
+  // after viewing Home briefly, for both Club Admins and regular members.
+  useMarkHomeTeamsSeen(activeTeamId, Boolean(me));
+
   if (meLoading) return <ContentPlaceholder label="Loading your Home screen" />;
   if (!me) return <ErrorState />;
 
@@ -224,10 +228,11 @@ function AdminDashboard() {
   );
 }
 
-/** Marks the given team's content as seen shortly after viewing, then
- * refreshes unread badges. */
-function useMarkActiveTeamSeen(teamId: number | null) {
+/** Marks the visible team(s) with unread posts as seen shortly after viewing
+ * Home, then refreshes unread badges. Works for both Club Admins and members. */
+function useMarkHomeTeamsSeen(activeTeamId: number | null, enabled: boolean) {
   const queryClient = useQueryClient();
+  const { data: unreads } = useTeamUnreads();
   const markSeen = useMarkTeamSeen({
     mutation: {
       onSuccess: () =>
@@ -235,12 +240,25 @@ function useMarkActiveTeamSeen(teamId: number | null) {
     },
   });
   const mutate = markSeen.mutate;
+
+  const teamIdsToMark = !enabled
+    ? []
+    : activeTeamId != null
+      ? (unreads ?? []).some((t) => t.teamId === activeTeamId && t.unreadPosts > 0)
+        ? [activeTeamId]
+        : []
+      : (unreads ?? []).filter((t) => t.unreadPosts > 0).map((t) => t.teamId);
+  const key = teamIdsToMark.join(",");
+
   useEffect(() => {
-    if (teamId == null) return;
+    if (!key) return;
+    const ids = key.split(",").map(Number);
     // Small delay so a quick tab-through doesn't clear the badge.
-    const t = setTimeout(() => mutate({ teamId }), 2000);
+    const t = setTimeout(() => {
+      for (const teamId of ids) mutate({ teamId });
+    }, 2000);
     return () => clearTimeout(t);
-  }, [teamId, mutate]);
+  }, [key, mutate]);
 }
 
 function MemberDashboard({ me }: { me: any }) {
@@ -265,9 +283,6 @@ function MemberDashboard({ me }: { me: any }) {
   const { data: teams, isLoading: teamsLoading, error: teamsError, refetch: refetchTeams } = useListTeams({
     query: { queryKey: getListTeamsQueryKey() }
   });
-
-  // Active team: filter the feed and mark that team's content as seen.
-  useMarkActiveTeamSeen(activeTeamId);
 
   const visibleFeed =
     activeTeamId == null
